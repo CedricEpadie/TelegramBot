@@ -16,10 +16,10 @@ export const rulesText = () => {
   return (
     `🕵️ *L’IMPOSTEUR — les règles*\n\n` +
     `1️⃣ *${P}imposteur* ouvre une partie, les autres tapent *${P}imposteur join* (${minPlayers} à ${maxPlayers} joueurs).\n` +
-    `2️⃣ Chacun appuie sur le bouton *Voir mon rôle* : une fenêtre que lui seul voit donne la catégorie et le mot secret… sauf l’imposteur (ou les imposteurs), qui ne connaît que la catégorie.\n` +
+    `2️⃣ Chacun reçoit son rôle *en message privé* du bot : la catégorie et le mot secret… sauf l’imposteur (ou les imposteurs), qui ne connaît que la catégorie. (Écris une fois */start* au bot pour qu’il puisse t’écrire.)\n` +
     variants +
     `3️⃣ ${clueRounds} tours : chacun son tour donne un indice en *un seul mot* (pas de phrase), sans dire son mot ni répéter l’indice d’un autre. ⚠️ Aucun indice donné aux ${clueRounds} tours : *éjecté* (imposteur : les civils gagnent ; civil : la partie continue).\n` +
-    `4️⃣ Débat libre (avec le tableau des indices), puis vote : chacun appuie sur le nom de son suspect (vote secret).\n` +
+    `4️⃣ Débat libre (avec le tableau des indices), puis vote : chacun *mentionne (@)* son suspect, un seul @ par message.\n` +
     `5️⃣ Un imposteur démasqué peut encore gagner en devinant le mot !\n` +
     `🔁 Le lanceur peut choisir le format *2* : plusieurs manches, un joueur éliminé à chaque vote jusqu’à ${config.rounds.stopAt} joueurs (${impostersRule()}).\n` +
     `⭐ Points : vote juste +${config.scoring.rightVote} • victoire des civils +${config.scoring.civilsWin} • imposteur gagnant +${config.scoring.imposterWin} • mot deviné +${config.scoring.imposterGuess}\n\n` +

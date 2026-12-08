@@ -2,10 +2,10 @@
 // À chaque version qui change le jeu : ajouter une entrée en tête (3 ou 4 lignes courtes, côté joueurs).
 export const CHANGELOG = [
   {
-    version: '3.0.0',
+    version: '3.1.0',
     items: [
-      '✈️ Le jeu passe sur Telegram : appuie sur « 👁️ Voir mon rôle » pour lire ton rôle (visible par toi seul).',
-      '🗳️ On vote en appuyant sur le nom du suspect, sous le message de vote : le vote reste secret et tu peux changer d’avis.',
+      '✈️ Le jeu passe sur Telegram : ton rôle t’arrive en message privé du bot (écris-lui /start une fois pour l’autoriser).',
+      '🗳️ On vote en mentionnant (@) son suspect ; le compteur de votes se met à jour dans le message de vote.',
     ],
   },
   {

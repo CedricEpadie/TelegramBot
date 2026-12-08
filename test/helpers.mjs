@@ -108,15 +108,15 @@ export const boot = async ({ env = {}, seed = 1 } = {}) => {
   }
   // « Voir mon rôle »
   const roleClick = (chat, from) => click(chat, from, `r:${sidOf(getGame(chat))}`)
-  // vote par bouton : `voter` désigne `target` (numéros)
-  const vote = (chat, voter, target) => {
-    const g = getGame(chat)
-    return click(chat, voter, `v:${sidOf(g)}:${g.players.findIndex((p) => p.num === target)}`)
-  }
-  // rôles lus dans la fenêtre du bouton, par numéro de joueur (remplis par readRoles / startGame)
+  // vote par mention : `voter` désigne `target` (numéros)
+  const vote = (chat, voter, target) => send(chat, voter, `je pense que c'est @${target}`, [jid(target)])
+  // rôles reçus en message privé, par numéro de joueur (remplis par readRoles / startGame)
   const roles = new Map()
   const readRoles = async (chat, players) => {
-    for (const p of players) roles.set(p, (await roleClick(chat, p))?.text || '')
+    for (const p of players) {
+      const dm = [...sock.sent].reverse().find((r) => r.jid === jid(p) && /IMPOSTEUR|CIVIL/.test(r.content.text || ''))
+      roles.set(p, dm?.content.text || '')
+    }
   }
 
   let baseline = 0 // les recherches ne regardent que les messages envoyés après mark()
@@ -129,7 +129,7 @@ export const boot = async ({ env = {}, seed = 1 } = {}) => {
   const last = (re) => [...texts()].reverse().find((t) => re.test(t))
   // SVG de la dernière image dont la légende correspond (le faux « sharp » renvoie le SVG tel quel) ; '' si aucune
   const image = (re) => String([...sock.sent.slice(baseline)].reverse().find((r) => r.content.image && re.test(r.content.caption || ''))?.content.image || '')
-  const dmOf = (n) => roles.get(n) || '' // rôle de ce joueur (lu dans la fenêtre du bouton)
+  const dmOf = (n) => roles.get(n) || '' // rôle de ce joueur (message privé reçu)
 
   const waitFor = async (re, maxMs = 200000, step = 1000) => {
     for (let t = 0; t < maxMs; t += step) {
@@ -154,7 +154,7 @@ export const startGame = async (b, { n = 4, open = '/imposteur', format = null, 
   for (const p of P.slice(1)) await b.send(chat, p, '/join')
   await b.send(chat, P[0], '/go')
   await b.advance(1000)
-  await b.readRoles(chat, P) // les rôles se lisent dès l'annonce, via le bouton « Voir mon rôle »
+  await b.readRoles(chat, P) // les rôles arrivent en message privé dès la distribution
   await b.advance(25000) // compte à rebours avant les indices
   const imposters = P.filter((p) => /IMPOSTEUR/.test(b.dmOf(p)))
   return { P, imposters, civils: P.filter((p) => !imposters.includes(p)) }

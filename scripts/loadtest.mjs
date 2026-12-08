@@ -78,12 +78,12 @@ const react = async (g) => {
     }
     if ((m = text.match(/C’est à @(\d+) !/))) await b.send(g.id, m[1], `mot${++g.clueN}x${Math.floor(Math.random() * 1e6)}`)
     else if ((m = text.match(/@(\d+) est éliminé/))) g.alive.delete(m[1])
-    else if (!r.content.edit && r.content.buttons?.[0]?.[0]?.data.startsWith('v:')) {
+    else if (!r.content.edit && /mentionne \(@\)/.test(text)) {
       g.voted = true
       const alive = [...g.alive]
       for (const v of alive) {
         const t = rnd(alive.filter((x) => x !== v))
-        if (t) await b.vote(g.id, v, t) // appui sur le bouton du suspect
+        if (t) await b.vote(g.id, v, t) // vote par mention
       }
     } else if ((m = text.match(/@(\d+) est bien/))) await b.send(g.id, m[1], 'zzzzz')
   }

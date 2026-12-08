@@ -19,6 +19,8 @@ export const setBotUsername = (u) => {
   botUsername = String(u || '').toLowerCase()
 }
 
+export const getBotUsername = () => botUsername
+
 // Identifiants des personnes mentionnées : @pseudo connus, mentions par nom (text_mention) ; à défaut, l'auteur du message cité
 const mentionedOf = (msg, text) => {
   const ids = []

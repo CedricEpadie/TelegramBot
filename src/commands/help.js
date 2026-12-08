@@ -8,7 +8,7 @@ export const commandsText = () =>
   `🕵️ *L’IMPOSTEUR — les commandes*\n\n` +
   `🎮 *Jouer*\n` +
   `▫️ *${P}imposteur* : ouvre une partie • *${P}imposteur join* (ou *${P}join*) : la rejoindre • *${P}imposteur go* : la lancer\n` +
-  `▫️ *${P}role* : retrouver le bouton pour voir ton rôle\n` +
+  `▫️ *${P}role* : te renvoie ton rôle en privé\n` +
   `▫️ *${P}imposteur etat* : où en est la partie • *${P}imposteur vote* : passer au vote (lanceur) • *${P}imposteur stop* : arrêter la partie\n` +
   `▫️ *${P}imposteur mode* / *format* : changer le mode ou le format • *${P}imposteur packs* : packs de mots (foot, musique, Yaoundé, Douala…)\n` +
   `▫️ *${P}revanche* : rejouer avec les mêmes joueurs\n\n` +
@@ -24,7 +24,7 @@ export const commandsText = () =>
 // Détail court par commande : « /aide top ». Clés = nom de la commande ; ALIASES renvoie les autres noms vers la bonne fiche.
 export const DETAILS = {
   imposteur: () =>
-    `🎮 *${P}imposteur* : ouvre une partie dans le groupe.\n▫️ *${P}imposteur join* (ou *${P}join*) : rejoindre • *${P}imposteur go* : lancer (3 à 15 joueurs)\n▫️ *${P}role* : retrouver le bouton « Voir mon rôle » • *${P}imposteur etat* : où en est la partie\n▫️ *${P}imposteur vote* : passer au vote (lanceur) • *${P}imposteur stop* : arrêter la partie\n📖 Les règles : *${P}regles*`,
+    `🎮 *${P}imposteur* : ouvre une partie dans le groupe.\n▫️ *${P}imposteur join* (ou *${P}join*) : rejoindre • *${P}imposteur go* : lancer (3 à 15 joueurs)\n▫️ *${P}role* : te renvoie ton rôle en privé • *${P}imposteur etat* : où en est la partie\n▫️ *${P}imposteur vote* : passer au vote (lanceur) • *${P}imposteur stop* : arrêter la partie\n📖 Les règles : *${P}regles*`,
   revanche: () => `🔁 *${P}revanche* : relance tout de suite une partie avec les mêmes joueurs que la dernière (nouveau mot, autres imposteurs). Réservé aux joueurs de la partie qui vient de finir.`,
   top: () =>
     `🏆 *${P}top* : classement de la semaine (il repart de zéro chaque lundi).\n▫️ *${P}top global* : depuis le début\n▫️ *${P}top imposteur* : les meilleurs imposteurs (taux de victoire, au moins 3 parties)\n▫️ *${P}top civils* : les meilleurs détectives (au moins 5 parties)\nPersonne n’est mentionné.`,

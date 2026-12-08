@@ -12,9 +12,9 @@ export const rulesData = () => {
   const P = config.prefix
   const steps = [
     ['Ouvrir la partie', `${P}imposteur pour ouvrir, ${P}imposteur join pour rejoindre (${minPlayers} à ${maxPlayers} joueurs).`],
-    ['Recevoir son secret', 'Le bouton « Voir mon rôle » donne la catégorie et le mot, à toi seul. L’imposteur n’a que la catégorie.'],
+    ['Recevoir son secret', 'Le bot t’écrit en privé : catégorie et mot secret. L’imposteur n’a que la catégorie.'],
     ['Donner des indices', `${clueRounds} tours, un seul mot chacun : pas de phrase, ni le mot secret, ni l’indice d’un autre. Aucun indice donné = éjecté !`],
-    ['Débattre puis voter', 'On discute devant le tableau des indices, puis chacun appuie sur le nom de son suspect.'],
+    ['Débattre puis voter', 'On discute devant le tableau des indices, puis chacun mentionne (@) son suspect.'],
     ['Démasquer', `Un imposteur démasqué peut gagner en devinant le mot. Format 2 : un suspect éliminé par manche, jusqu’à ${stopAt} joueurs.`],
   ]
   const s = config.scoring
@@ -72,5 +72,5 @@ export const rulesSvg = () => {
 // Légende envoyée avec l’image : un rappel court (la liste des commandes est dans /aide)
 export const rulesCaption = () => {
   const P = config.prefix
-  return `🕵️ *L’IMPOSTEUR* — les règles en image ☝️\n\n📜 *${P}aide* : la liste des commandes • 👁️ Rôle égaré ? *${P}role* remet le bouton sous tes yeux.`
+  return `🕵️ *L’IMPOSTEUR* — les règles en image ☝️\n\n📜 *${P}aide* : la liste des commandes • 👁️ Rôle égaré ? *${P}role* te le renvoie en privé.`
 }

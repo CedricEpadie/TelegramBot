@@ -1,19 +1,18 @@
-// Phase 5 · Vote : un bouton par joueur sous le message de vote ; dépouillement à la fin.
+// Phase 5 · Vote : on vote en mentionnant (@) le suspect ; dépouillement à la fin.
 import { config } from '../../config.js'
 import { say, typing, editMsg } from '../../telegram/messenger.js'
 import { sayVisual } from '../../render/svg.js'
 import { voteChartSvg } from '../../render/voteChart.js'
-import { sleep, tag } from '../../core/utils.js'
+import { sleep, tag, num } from '../../core/utils.js'
 import { getGame, isActive } from '../store.js'
 import { phaseTimer, stopTimers } from '../lifecycle.js'
 import { persistGame } from '../persistence.js'
-import { alivePlayers, jidsOf, listOf, labelOf } from '../players.js'
+import { alivePlayers, findAlive, jidsOf, listOf } from '../players.js'
 import { header } from '../phases-meta.js'
 import { pl, count, voteQuestion } from '../wording.js'
 import { scoreVotes, mancheLines } from '../scoring.js'
 import { resolveVote } from './verdict.js'
 import { voteStats } from '../highlights.js'
-import { sidOf } from '../sid.js'
 import { host, phrase } from '../voice.js'
 
 const { voteSeconds } = config.game
@@ -34,24 +33,12 @@ export const armVote = (g, seconds) =>
     },
   })
 
-// Un bouton par joueur encore en jeu, deux par ligne ; « v:<partie>:<n° du joueur> »
-const voteKeyboard = (g) => {
-  const rows = []
-  const row = []
-  for (const p of alivePlayers(g)) {
-    row.push({ text: Array.from(labelOf(p)).slice(0, 24).join(''), data: `v:${sidOf(g)}:${g.players.indexOf(p)}` })
-    if (row.length === 2) rows.push(row.splice(0))
-  }
-  if (row.length) rows.push(row)
-  return rows
-}
-
 const voteText = (g, left = voteSeconds) => {
   const waiting = pendingVoters(g)
   return (
     `${header('vote', g)}🗳️ *${voteQuestion(g)}*\n${host('voteStart')}\n\n${listOf(g)}\n\n` +
-    `👇 Appuie sur le *nom de ton suspect* : un seul choix, modifiable tant que le vote est ouvert.\n` +
-    `🔒 Les votes restent secrets jusqu’au dépouillement : seul toi vois ta confirmation.\n` +
+    `👉 Pour voter, *mentionne (@)* ton suspect dans un message : un seul @ par message.\n` +
+    `Répondre à un message ne compte pas • pas de vote pour soi-même • le dernier vote compte.\n` +
     `⏱️ *${left} s* (le vote s’arrête dès que tout le monde a voté).\n\n` +
     `📊 ${g.votes.size}/${alivePlayers(g).length} ${pl(g.votes.size, 'vote')}` +
     (g.votes.size && waiting.length && waiting.length <= 3 ? ` • 🕐 En attente : ${waiting.map((p) => tag(p.jid)).join(', ')}` : '')
@@ -65,7 +52,7 @@ export const startVote = async (key) => {
   g.phase = 'vote'
   g.votes = new Map() // votant (joueur) → suspect (joueur)
   armVote(g, voteSeconds)
-  g.voteMsg = await say(key, voteText(g), jidsOf(g), { buttons: voteKeyboard(g) })
+  g.voteMsg = await say(key, voteText(g), jidsOf(g))
 }
 
 // Le compteur du message de vote est rafraîchi au plus toutes les 3 s : l'éditer à chaque vote ferait inutilement beaucoup d'envois
@@ -73,21 +60,24 @@ const refreshVote = (g) => {
   if (g.voteRefresh) return
   g.voteRefresh = setTimeout(() => {
     g.voteRefresh = null
-    if (g.phase === 'vote') editMsg(g.key, g.voteMsg, voteText(g), jidsOf(g), { buttons: voteKeyboard(g) })
+    if (g.phase === 'vote') editMsg(g.key, g.voteMsg, voteText(g), jidsOf(g))
   }, 3000)
 }
 
-// Un joueur appuie sur le nom d'un suspect. Retourne ce qu'on lui montre (à lui seul) et la suite éventuelle.
-export const castVote = (chat, g, voter, suspect) => {
-  if (g.phase !== 'vote') return { text: 'Le vote est terminé.', alert: true }
-  if (suspect === voter) return { text: 'Tu ne peux pas voter pour toi-même 😉', alert: true }
-  const changed = g.votes.has(voter)
+// Un joueur vote en mentionnant (@) son suspect : un seul @ par message (répondre à un message ne vote pas : on discute !)
+export const onVoteText = async (g, { chat, me, mentioned }) => {
+  const voter = findAlive(g, me.ids) // les joueurs éliminés ne votent plus
+  if (!voter) return
+  if (mentioned.length !== 1) return
+  const suspect = alivePlayers(g).find((p) => p.ids.has(num(mentioned[0])))
+  if (!suspect || suspect === voter) return // @ d’un non-joueur, d’un éliminé ou de soi-même : simple discussion, on ignore
   g.votes.set(voter, suspect) // un vote par personne : le dernier compte
   persistGame(g)
-  const text = `${changed ? '🔄 Vote changé' : '🗳️ Vote enregistré'} : ${labelOf(suspect)}`
-  if (!pendingVoters(g).length) return { text, alert: false, after: () => endVote(chat) }
-  refreshVote(g)
-  return { text, alert: false }
+  if (!pendingVoters(g).length) {
+    await say(chat, `✅ *Tous les joueurs ont voté !* (${g.votes.size}/${alivePlayers(g).length})`)
+    return endVote(chat)
+  }
+  refreshVote(g) // le compteur du message de vote est mis à jour (au plus toutes les 3 s) plutôt qu’un message par vote
 }
 
 export const endVote = async (key) => {
@@ -97,8 +87,7 @@ export const endVote = async (key) => {
   g.phase = 'counting'
   clearTimeout(g.voteRefresh)
   g.voteRefresh = null
-  // plus de boutons : le message reste, avec le décompte final
-  if (g.voteMsg) editMsg(key, g.voteMsg, `${header('vote', g)}🗳️ *Vote terminé* — ${g.votes.size}/${alivePlayers(g).length} ${pl(g.votes.size, 'vote')}.`, [], { buttons: [] })
+  if (g.voteMsg) editMsg(key, g.voteMsg, `${header('vote', g)}🗳️ *Vote terminé* — ${g.votes.size}/${alivePlayers(g).length} ${pl(g.votes.size, 'vote')}.`, jidsOf(g))
 
   await say(key, `🔔 *Le vote est clos !*\n${phrase('counting')}`)
   await typing(key, 2500)

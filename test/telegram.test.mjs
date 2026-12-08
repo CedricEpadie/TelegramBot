@@ -193,31 +193,57 @@ test('cadence : un envoi qui ne revient jamais ne bloque pas la discussion', asy
   })
 })
 
-// ── Boutons : rôle ───────────────────────────────────────────────────────────
-test('bouton « Voir mon rôle » : fenêtre privée avec le bon rôle, jamais plus de 200 caractères', async () => {
+// ── Rôles en message privé ───────────────────────────────────────────────────
+test('rôles : chacun reçoit son rôle en privé, rien dans le groupe, pas de bouton', async () => {
   const { P, imposters, civils } = await startGame(b, { n: 5 })
-  const announce = b.sock.sent.filter((r) => r.jid === G && r.content.buttons).at(-1)
-  assert.ok(announce, 'le message de distribution porte un bouton')
-  const btn = announce.content.buttons[0][0]
-  assert.match(btn.text, /Voir mon rôle/)
-  assert.ok(Buffer.byteLength(btn.data) <= 64, 'callback_data : 64 octets au plus')
-  const a = await b.click(G, civils[0], btn.data)
+  const g = getGame(G)
+  for (const p of civils) {
+    const dm = b.dmOf(p)
+    assert.match(dm, /CIVIL/)
+    assert.ok(dm.includes(g.word), 'le civil reçoit le mot')
+  }
+  for (const p of imposters) {
+    assert.match(b.dmOf(p), /IMPOSTEUR/)
+    assert.ok(!b.dmOf(p).includes(g.word), 'l’imposteur ne reçoit pas le mot')
+  }
+  const grp = b.sock.sent.filter((r) => r.jid === G)
+  assert.ok(grp.every((r) => !/Mot secret :/.test(r.content.text || '')), 'aucun rôle dans le groupe')
+  assert.ok(grp.every((r) => !r.content.buttons), 'tout le monde est joignable : pas de bouton de secours')
+  assert.ok(grp.some((r) => /en message privé/.test(r.content.text || '')))
+  await b.send(G, P[0], '/stop')
+})
+
+test('rôles : un joueur injoignable est signalé dans le groupe et garde le bouton de secours', async () => {
+  const lost = PL[2]
+  b.sock.failFor.add(jid(lost))
+  const { P } = await startGame(b, { n: 4 })
+  b.sock.failFor.clear()
+  const warn = b.sock.sent.filter((r) => r.jid === G && r.content.buttons).at(-1)
+  assert.ok(warn, 'message avec bouton de secours')
+  assert.ok(warn.content.text.includes(`@${lost}`), 'le joueur injoignable est nommé')
+  assert.match(warn.content.text, /Démarrer/)
+  assert.ok(P.filter((p) => p !== lost).every((p) => b.dmOf(p)), 'les autres ont bien reçu leur rôle')
+  const btn = warn.content.buttons[0][0]
+  assert.ok(Buffer.byteLength(btn.data) <= 64)
+  const a = await b.click(G, lost, btn.data)
   assert.equal(a.alert, true)
-  assert.match(a.text, /CIVIL/)
-  assert.match(a.text, new RegExp(getGame(G).word))
+  assert.match(a.text, /CIVIL|IMPOSTEUR/)
   assert.ok(Array.from(a.text).length <= 200)
-  const i = await b.click(G, imposters[0], btn.data)
-  assert.match(i.text, /IMPOSTEUR/)
-  assert.ok(!i.text.includes(getGame(G).word), 'l’imposteur ne voit pas le mot')
-  assert.equal(b.texts().filter((t) => /vous êtes|Mot secret/.test(t)).length, 0, 'aucun rôle n’est écrit dans la discussion')
-  const out = await b.click(G, PL[10], btn.data)
-  assert.match(out.text, /ne joues pas/)
-  const old = await b.click(G, P[0], 'r:zzzzzzzz')
-  assert.match(old.text, /terminée/)
+  assert.match((await b.click(G, PL[10], btn.data)).text, /ne joues pas/)
+  assert.match((await b.click(G, P[0], 'r:zzzzzzzz')).text, /terminée/)
+  // /role : tant que le bot ne peut pas lui écrire, il reçoit le bouton ; après /start en privé, le rôle arrive en privé
+  b.sock.failFor.add(jid(lost))
+  b.mark()
+  await b.send(G, lost, '/role')
+  assert.ok(b.sock.sent.at(-1).content.buttons, 'bouton de secours')
+  b.sock.failFor.clear()
+  await b.send(jid(lost), lost, '/start')
+  const dms = b.sock.sent.filter((r) => r.jid === jid(lost) && /CIVIL|IMPOSTEUR/.test(r.content.text || ''))
+  assert.ok(dms.length >= 1, 'rôle livré après /start')
   await b.send(G, PL[0], '/stop')
 })
 
-test('/role : remet le bouton ; refusé aux non-joueurs et sans partie', async () => {
+test('/role : sans partie, pour un non-joueur ; renvoi en privé pour un joueur', async () => {
   b.mark()
   await b.send(G, PL[0], '/role')
   assert.ok(b.has(/pas de partie en cours/))
@@ -225,40 +251,33 @@ test('/role : remet le bouton ; refusé aux non-joueurs et sans partie', async (
   b.mark()
   await b.send(G, PL[9], '/role')
   assert.ok(b.has(/ne joues pas/))
+  b.mark()
   await b.send(G, P[1], '/role')
-  const m = b.sock.sent.filter((r) => r.jid === G && r.content.buttons).at(-1)
-  assert.equal(m.content.buttons[0][0].data, `r:${sidOf(getGame(G))}`)
+  assert.ok(b.has(/renvoyé ton rôle en privé/))
+  assert.ok(b.sock.sent.slice(-3).some((r) => r.jid === jid(P[1]) && /CIVIL|IMPOSTEUR/.test(r.content.text || '')))
   await b.send(G, PL[0], '/stop')
 })
 
-// ── Boutons : vote ───────────────────────────────────────────────────────────
-test('vote par boutons : un bouton par joueur, vote secret modifiable, pas pour soi, fin quand tous ont voté', async () => {
-  const { P, imposters, civils } = await startGame(b, { n: 5 })
+// ── Vote par mention ─────────────────────────────────────────────────────────
+test('vote par mention : un seul @, pas pour soi, dernier vote retenu, compteur mis à jour, fin quand tous ont voté', async () => {
+  const { P } = await startGame(b, { n: 5 })
   await playClues(b)
   b.mark()
   await b.send(G, PL[0], '/vote')
-  const msg = b.sock.sent.filter((r) => r.jid === G && r.content.buttons?.[0]?.[0]?.data.startsWith('v:')).at(-1)
-  assert.ok(msg, 'message de vote avec boutons')
-  const buttons = msg.content.buttons.flat()
-  assert.equal(buttons.length, 5)
-  assert.ok(msg.content.buttons.every((row) => row.length <= 2))
-  assert.ok(buttons.every((x) => Buffer.byteLength(x.data) <= 64))
-  assert.ok(/Appuie sur le \*nom/.test(msg.content.text))
+  const msg = b.sock.sent.filter((r) => r.jid === G && /mentionne \(@\)/.test(r.content.text || '')).at(-1)
+  assert.ok(msg, 'message de vote')
+  assert.ok(!msg.content.buttons, 'plus de boutons de vote')
 
-  const target = civils[0]
-  const self = await b.vote(G, P[0], P[0])
-  assert.match(self.text, /toi-même/)
-  const r1 = await b.vote(G, P[0], target === P[0] ? P[1] : target)
-  assert.equal(r1.alert, false, 'bandeau bref, pas de fenêtre')
-  assert.match(r1.text, /Vote enregistré/)
-  const r2 = await b.vote(G, P[0], imposters[0] === P[0] ? P[1] : imposters[0])
-  assert.match(r2.text, /Vote changé/)
+  await b.vote(G, P[0], P[0]) // soi-même : ignoré
+  assert.equal(getGame(G).votes.size, 0)
+  await b.send(G, P[0], 'je pense à eux', [jid(P[1]), jid(P[2])]) // deux @ : ignoré
+  await b.send(G, PL[12], 'moi j’accuse', [jid(P[1])]) // non-joueur : ignoré
+  assert.equal(getGame(G).votes.size, 0)
+  await b.vote(G, P[0], P[1])
+  await b.vote(G, P[0], P[2]) // le dernier vote compte
   assert.equal(getGame(G).votes.size, 1)
-  assert.ok(!b.texts().some((t) => /@\d+\*? a voté/.test(t)), 'aucune annonce publique : le vote reste secret')
-  const outsider = await b.click(G, PL[12], buttons[0].data)
-  assert.match(outsider.text, /Seuls les joueurs/)
+  assert.equal([...getGame(G).votes.values()][0].num, P[2])
 
-  // le compteur du message est rafraîchi (au plus toutes les 3 s)
   const edits = () => b.sock.sent.filter((r) => r.jid === G && r.content.edit && /📊/.test(r.content.text || ''))
   const before = edits().length
   await b.vote(G, P[1], P[2])
@@ -266,14 +285,12 @@ test('vote par boutons : un bouton par joueur, vote secret modifiable, pas pour 
   await b.advance(3500)
   assert.equal(edits().length, before + 1, 'un seul rafraîchissement pour plusieurs votes')
   assert.match(edits().at(-1).content.text, /3\/5 votes/)
+  assert.ok(!b.texts().some((t) => /a voté !/.test(t)), 'pas un message par vote')
 
   for (const p of P.slice(3)) await b.vote(G, p, P[0] === p ? P[1] : P[0])
   await b.advance(1000)
+  assert.ok(b.has(/Tous les joueurs ont voté/))
   assert.ok(b.has(/Vote terminé/), 'message de vote refermé')
-  const closing = b.sock.sent.filter((r) => r.jid === G && r.content.edit && /Vote terminé/.test(r.content.text || '')).at(-1)
-  assert.deepEqual(closing.content.buttons, [], 'boutons retirés')
-  const late = await b.vote(G, P[0], P[1])
-  assert.ok(late === null || /terminé|terminée/.test(late.text))
   await b.send(G, PL[0], '/stop')
 })
 

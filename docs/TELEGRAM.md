@@ -19,9 +19,10 @@ Pour que les messages fusionnés et les boutons restent propres, laisse les memb
 `docker compose up -d --build` puis `docker compose logs -f` : attends « ✅ Bot connecté ». Dans le groupe : `/imposteur`.
 
 ## 5. Jouer
-- Les joueurs tapent `/join`, le lanceur `/go`.
-- Un message avec le bouton **« 👁️ Voir mon rôle »** apparaît : chacun appuie et lit son rôle dans une fenêtre privée (`/role` remet le bouton si le message est loin).
-- Pendant les indices, on écrit un mot dans le groupe quand c'est son tour. Au vote, on appuie sur le nom du suspect (vote secret, modifiable).
+- **Une fois, avant la première partie** : chaque joueur ouvre le bot (lien dans le message du groupe, ou recherche son nom) et appuie sur **Démarrer**. Sans cela Telegram interdit au bot de lui écrire en privé.
+- Les joueurs tapent `/join`, le lanceur `/go`. Chacun reçoit son rôle en message privé (`/role` le renvoie).
+- Si le bot ne peut pas écrire à quelqu'un, le groupe le dit et affiche un bouton **« 👁️ Voir mon rôle »** de secours : le rôle s'affiche pour lui seul.
+- Pendant les indices, on écrit un mot dans le groupe quand c'est son tour. Au vote, on **mentionne (@)** son suspect : un seul @ par message, le dernier vote compte.
 
 ## Limites à connaître
 - Telegram accepte ~20 messages par minute et par groupe : le bot s'en tient à 18 (`GROUP_MSGS_PER_MIN`) et peut donc être un peu plus lent avec 15 joueurs.

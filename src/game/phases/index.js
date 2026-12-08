@@ -7,6 +7,7 @@
 // la clé est l’état interne `g.phase` ; le gestionnaire reçoit (g, { chat, me, text, mentioned }).
 import { onLobbyText } from './lobby.js'
 import { onClueText } from './clues.js'
+import { onVoteText } from './vote.js'
 import { onGuessText } from './verdict.js'
 import { countTalk } from '../behavior.js'
 
@@ -16,6 +17,7 @@ export { startVote } from './vote.js'
 const TEXT_HANDLERS = {
   lobby: onLobbyText,
   clues: onClueText,
+  vote: onVoteText,
   guess: onGuessText,
 }
 

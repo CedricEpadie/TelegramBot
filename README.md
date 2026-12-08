@@ -1,7 +1,6 @@
 # 🕵️ Bot Telegram — L'Imposteur
 
-Jeu de l'Imposteur pour groupes Telegram : un mot secret, des indices, un débat, un vote. Les rôles se découvrent avec un bouton
-**« 👁️ Voir mon rôle »** (fenêtre visible par toi seul) et on vote en appuyant sur le **nom** du suspect.
+Jeu de l'Imposteur pour groupes Telegram : un mot secret, des indices, un débat, un vote. Chaque joueur reçoit son rôle **en message privé** du bot, et on vote en **mentionnant (@)** le suspect dans le groupe.
 
 Mise en place complète, pas à pas (BotFather, groupe, identifiants) : **`docs/TELEGRAM.md`**.
 
@@ -37,7 +36,7 @@ npm start            # en arrière-plan avec pm2 (npm run logs, npm run restart)
 - **Une seule instance** par jeton de bot (sinon Telegram répond « 409 » et les deux se gênent) : ne lance jamais Docker, pm2 et `npm run dev` ensemble.
 - **Mode confidentialité des groupes** : dans @BotFather → *Bot Settings → Group Privacy → Turn off*, puis retire et remets le bot dans le groupe.
   Sans cela le bot ne voit pas les indices tapés par les joueurs (le bot le détecte et prévient les admins).
-- **Les joueurs n'ont rien à configurer** : pas besoin d'écrire au bot en privé. Seuls les admins doivent lui écrire une fois (`/start`) pour recevoir ses alertes.
+- **Chaque joueur doit écrire `/start` au bot une fois** (bouton « Démarrer » dans sa conversation avec lui) : Telegram interdit à un bot d'écrire le premier. Sinon, le groupe le signale et propose un bouton « 👁️ Voir mon rôle » de secours (fenêtre visible par lui seul) ; `/role` renvoie le rôle en privé. Les admins font de même pour recevoir les alertes.
 - **Cadence** : Telegram limite à ~20 messages par minute et par groupe. Le bot s'impose 18 par minute et par groupe (`GROUP_MSGS_PER_MIN`),
   fusionne les messages et modifie un message plutôt que d'en envoyer un nouveau (compteur de votes). Une partie à 15 joueurs reste fluide ; beaucoup de groupes simultanés ralentissent chacun un peu.
 - **Alertes** : les identifiants de `ADMIN_IDS` reçoivent un message privé au démarrage, au retour après une coupure, ou si quelque chose ne va pas.
@@ -45,19 +44,18 @@ npm start            # en arrière-plan avec pm2 (npm run logs, npm run restart)
 
 ## Équité : l'hébergeur peut-il voir les rôles ?
 
-Les rôles ne transitent par aucun message : le bouton « Voir mon rôle » affiche une fenêtre locale, visible seulement par la personne qui appuie,
-et le mot secret est chiffré en base (AES-256-GCM, `STATE_KEY`). Celui qui héberge le bot peut en théorie lire la mémoire du processus : joue avec un hébergeur de confiance.
+Le rôle part en message privé (jamais dans le groupe) et le mot secret est chiffré en base (AES-256-GCM, `STATE_KEY`). Celui qui héberge le bot peut en théorie lire la mémoire du processus : joue avec un hébergeur de confiance.
 
 ## Déroulement (6 phases avec décomptes)
 
 1. **Salle d'attente** : rappels à 60 s, 30 s, 10 s ; démarrage immédiat si la salle est pleine.
-2. **Distribution** : un seul message dans le groupe avec le bouton **« 👁️ Voir mon rôle »** ; chaque joueur appuie et lit son rôle dans une fenêtre que lui seul voit (rien n'est écrit dans la discussion).
+2. **Distribution** : chaque joueur reçoit son rôle en **message privé** du bot ; le groupe signale ceux à qui le bot ne peut pas écrire et leur donne un bouton « Voir mon rôle » de secours.
 3. **Indices** : ordre de passage annoncé, « C'est à @x » + « Ensuite : @y », décompte (20 / 10 / 5 s),
    chaque indice est annoncé aussitôt, les oublis sont signalés, récap à la fin de chaque tour.
    Règles : **un seul mot** (une phrase est refusée : « L'indice en un mot pas de phrase ! »), **pas son propre mot secret**,
    **pas l'indice déjà donné par un autre joueur**. Un indice refusé ne fait pas perdre de temps : le décompte continue.
 4. **Débat** : **tableau des indices en image** (un joueur par ligne, un tour par colonne, éliminés barrés), rappels de temps.
-5. **Vote** : un bouton par joueur sous le message de vote ; un appui = un vote **secret** (on peut changer d'avis, pas voter pour soi) ; le compteur « n/m votes » se met à jour dans le même message, fin anticipée quand tout le monde a voté, dépouillement détaillé.
+5. **Vote** : on vote en **mentionnant (@)** le suspect, un seul @ par message (répondre à un message ne vote pas ; pas de vote pour soi ; le dernier vote compte) ; le compteur « n/m votes » se met à jour dans le message de vote, fin anticipée quand tout le monde a voté, dépouillement détaillé.
 6. **Verdict** : dernière chance de l'imposteur avec décompte, révélation des mots, **points de la partie**, **classement de la session** et récap des indices.
 
 ### Format de la partie (choix du lanceur)
@@ -131,7 +129,7 @@ Réservées aux identifiants listés dans `ADMIN_IDS` (`.env`).
 | `/imposteur mode classique\|proche` | change le mode avant le lancement (lanceur) |
 | `/imposteur join` | rejoindre |
 | `/imposteur go` | lancer (lanceur) |
-| `/role` (ou `/mot`) | remet le bouton « Voir mon rôle » sous les yeux |
+| `/role` (ou `/mot`) | te renvoie ton rôle en privé |
 | `/imposteur etat` | phase en cours, temps restant, joueurs |
 | `/id` | affiche ton identifiant et celui du groupe (pour `.env`) |
 | `/imposteur vote` | passer au vote (lanceur) |
@@ -236,11 +234,12 @@ npm test
 
 La suite (`test/`) fait tourner le vrai code du bot contre un **faux Telegram** (grammY remplacé par un stub) et une **horloge virtuelle** : une partie
 entière de plusieurs minutes s'exécute en quelques secondes, sans réseau. `test/telegram.test.mjs` teste séparément la vraie passerelle
-(HTML, boutons, légendes, découpage, 429), la cadence d'envoi et les boutons rôle / vote. Définis `TEST_VERBOSE=1` pour voir les logs.
+(HTML, boutons, légendes, découpage, 429), la cadence d'envoi, les rôles en privé et le vote par mention. Définis `TEST_VERBOSE=1` pour voir les logs.
 `npm run loadtest` simule plusieurs groupes en même temps avec un vrai rendu d'images.
 
 ## Historique
 
-- **v3.0.0 — passage à Telegram** : plus de WhatsApp (ni QR code, ni numéro, ni risque de bannissement du numéro). Rôles par bouton, vote par boutons,
+- **v3.1.0** : retour aux rôles en message privé et au vote par @mention (les boutons seuls étaient souvent manqués).
+- **v3.0.0 — passage à Telegram** : plus de WhatsApp (ni QR code, ni numéro, ni risque de bannissement du numéro). Rôles en message privé (bouton de secours), vote par @mention,
   cadence d'envoi adaptée aux limites de Telegram, identifiants Telegram (`ADMIN_IDS`, `ALLOWED_GROUPS`, `/id`). Les anciens scores (liés à des numéros WhatsApp) ne sont pas repris.
 - **v1.0 à v2.6** : versions WhatsApp (saisons, niveaux, prestige, paris, duels, défis, packs de mots, reprise après plantage…). Les fonctionnalités de jeu sont conservées.
