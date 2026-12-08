@@ -22,7 +22,7 @@ export const setBotUsername = (u) => {
 export const getBotUsername = () => botUsername
 
 // Identifiants des personnes mentionnées : @pseudo connus, mentions par nom (text_mention) ; à défaut, l'auteur du message cité
-const mentionedOf = (msg, text) => {
+const mentionedOf = (msg, text, allowReply) => {
   const ids = []
   for (const e of msg.entities || msg.caption_entities || []) {
     if (e.type === 'text_mention' && e.user && !e.user.is_bot) {
@@ -34,7 +34,7 @@ const mentionedOf = (msg, text) => {
     }
   }
   const replied = msg.reply_to_message?.from
-  if (!ids.length && replied && !replied.is_bot) {
+  if (allowReply && !ids.length && replied && !replied.is_bot) { // répondre à quelqu'un n'est une mention que pour une commande (/stats, /pari…), jamais pour le vote
     learn(replied)
     ids.push(userJid(replied.id))
   }
@@ -69,7 +69,7 @@ export const onMessage = async (msg) => {
     text = stripBotSuffix(text)
     if (text == null) return
   }
-  const mentioned = mentionedOf(msg, original)
+  const mentioned = mentionedOf(msg, original, text.startsWith(P))
 
   if (text.startsWith(P)) return handleCommand(chat, isGroup, me, text, mentioned)
   if (isGroup) return handleGameText(chat, me, text, mentioned, getGame(chat))

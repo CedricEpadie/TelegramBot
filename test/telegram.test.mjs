@@ -273,6 +273,8 @@ test('vote par mention : un seul @, pas pour soi, dernier vote retenu, compteur 
   await b.send(G, P[0], 'je pense à eux', [jid(P[1]), jid(P[2])]) // deux @ : ignoré
   await b.send(G, PL[12], 'moi j’accuse', [jid(P[1])]) // non-joueur : ignoré
   assert.equal(getGame(G).votes.size, 0)
+  await onMessage({ message_id: 900, date: 1, chat: grp, from: { id: Number(P[0]), is_bot: false, first_name: 'x' }, text: 'tu mens !', reply_to_message: { message_id: 5, from: { id: Number(P[1]), is_bot: false, first_name: 'y' } } }) // réponse à un message : ce n'est pas un vote
+  assert.equal(getGame(G).votes.size, 0)
   await b.vote(G, P[0], P[1])
   await b.vote(G, P[0], P[2]) // le dernier vote compte
   assert.equal(getGame(G).votes.size, 1)

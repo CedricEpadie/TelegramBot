@@ -1,6 +1,6 @@
 {
   "name": "imposteur-bot",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Bot Telegram du jeu de l'Imposteur (mot secret, indices, vote)",
   "type": "module",
   "main": "index.js",
