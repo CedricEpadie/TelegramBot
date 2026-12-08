@@ -1,6 +1,9 @@
-# 🕵️ Bot Telegram — L'Imposteur
+# 🎲 Bot Telegram — Jeux de groupe
 
-Jeu de l'Imposteur pour groupes Telegram : un mot secret, des indices, un débat, un vote. Chaque joueur reçoit son rôle **en message privé** du bot, et on vote en **mentionnant (@)** le suspect dans le groupe.
+Un seul bot, plusieurs jeux (voir `docs/ARCHITECTURE.md`) : **🕵️ L'Imposteur** (disponible) et **🐺 Loup-Garou** (bientôt). `/jeux` liste les jeux ; une seule partie à la fois par groupe.
+
+L'Imposteur : jeu
+pour groupes Telegram : un mot secret, des indices, un débat, un vote. Chaque joueur reçoit son rôle **en message privé** du bot, et on vote en **mentionnant (@)** le suspect dans le groupe.
 
 Mise en place complète, pas à pas (BotFather, groupe, identifiants) : **`docs/TELEGRAM.md`**.
 
@@ -239,6 +242,7 @@ entière de plusieurs minutes s'exécute en quelques secondes, sans réseau. `te
 
 ## Historique
 
+- **v3.2.0 — socle « jeux »** : registre des jeux, `/jeux`, une partie à la fois par groupe, raccourcis qui visent la partie en cours ; L'Imposteur est branché dessus, Loup-Garou annoncé « bientôt ».
 - **v3.1.0** : retour aux rôles en message privé et au vote par @mention (les boutons seuls étaient souvent manqués).
 - **v3.0.0 — passage à Telegram** : plus de WhatsApp (ni QR code, ni numéro, ni risque de bannissement du numéro). Rôles en message privé (bouton de secours), vote par @mention,
   cadence d'envoi adaptée aux limites de Telegram, identifiants Telegram (`ADMIN_IDS`, `ALLOWED_GROUPS`, `/id`). Les anciens scores (liés à des numéros WhatsApp) ne sont pas repris.

@@ -1,7 +1,7 @@
 {
-  "name": "imposteur-bot",
-  "version": "3.1.1",
-  "description": "Bot Telegram du jeu de l'Imposteur (mot secret, indices, vote)",
+  "name": "jeux-bot",
+  "version": "3.2.0",
+  "description": "Bot Telegram de jeux de groupe (L'Imposteur, bientôt Loup-Garou)",
   "type": "module",
   "main": "index.js",
   "scripts": {

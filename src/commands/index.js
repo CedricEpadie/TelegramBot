@@ -23,8 +23,6 @@ import top from './top.js'
 import help from './help.js'
 import regles from './regles.js'
 import role from './role.js'
-import start from './start.js'
-import id from './id.js'
 import stats from './stats.js'
 import defis from './defis.js'
 import records from './records.js'
@@ -42,7 +40,7 @@ import reset from './reset.js'
 import backup from './backup.js'
 
 // `open` n’est pas dans la liste : c’est la commande par défaut (voir router.js)
-const COMMANDS = [role, start, id, help, regles, status, top, stats, defis, records, revanche, versus, pari, voyants, saison, prestige, groupe, mode, format, packs, addWords, reset, backup, join, go, vote, stop]
+const COMMANDS = [role, help, regles, status, top, stats, defis, records, revanche, versus, pari, voyants, saison, prestige, groupe, mode, format, packs, addWords, reset, backup, join, go, vote, stop]
 
 export const openCommand = open
 
@@ -53,7 +51,7 @@ export const bySubcommand = new Map(COMMANDS.flatMap((c) => [c.name, ...(c.alias
 export const byShortcut = new Map(COMMANDS.filter((c) => c.shortcut).map((c) => [c.name, c]))
 
 // Menu des commandes proposé par Telegram quand on tape « / » (noms en minuscules sans accent ; « imposteur » ouvre une partie)
-const MENU = {
+export const MENU = {
   imposteur: 'Ouvrir une partie',
   join: 'Rejoindre la partie',
   go: 'Lancer la partie (lanceur)',
@@ -70,9 +68,4 @@ const MENU = {
   revanche: 'Rejouer avec les mêmes joueurs',
   aide: 'La liste des commandes',
   regles: 'Les règles du jeu',
-  id: 'Mon identifiant Telegram',
 }
-export const commandMenu = () =>
-  Object.entries(MENU)
-    .filter(([name]) => name === 'imposteur' || byShortcut.has(name))
-    .map(([command, description]) => ({ command, description }))

@@ -2,6 +2,10 @@
 // À chaque version qui change le jeu : ajouter une entrée en tête (3 ou 4 lignes courtes, côté joueurs).
 export const CHANGELOG = [
   {
+    version: '3.2.0',
+    items: ['🎲 Nouvelle commande /jeux : la liste des jeux du bot. Le Loup-Garou arrive bientôt !'],
+  },
+  {
     version: '3.1.0',
     items: [
       '✈️ Le jeu passe sur Telegram : ton rôle t’arrive en message privé du bot (écris-lui /start une fois pour l’autoriser).',

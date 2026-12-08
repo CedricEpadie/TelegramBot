@@ -10,7 +10,7 @@ import { chatJid } from './identity.js'
 import { resumeGames } from '../game/resume.js'
 import { setConnected, downForMs, isConnected } from '../core/heartbeat.js'
 import { queueAlert, flushAlerts, appVersion } from '../core/alerts.js'
-import { commandMenu } from '../commands/index.js'
+import { commandMenu } from '../hub/menu.js'
 
 const { prefix } = config
 let resumed = false // les parties interrompues ne sont reprises qu'une fois par lancement du bot

@@ -5,7 +5,7 @@ import { say } from '../telegram/messenger.js'
 const P = config.prefix
 
 export const commandsText = () =>
-  `🕵️ *L’IMPOSTEUR — les commandes*\n\n` +
+  `🕵️ *L’IMPOSTEUR — les commandes*\n🎲 *${P}jeux* : tous les jeux du bot\n\n` +
   `🎮 *Jouer*\n` +
   `▫️ *${P}imposteur* : ouvre une partie • *${P}imposteur join* (ou *${P}join*) : la rejoindre • *${P}imposteur go* : la lancer\n` +
   `▫️ *${P}role* : te renvoie ton rôle en privé\n` +
