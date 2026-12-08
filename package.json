@@ -1,0 +1,35 @@
+{
+  "name": "imposteur-bot",
+  "version": "3.0.0",
+  "description": "Bot Telegram du jeu de l'Imposteur (mot secret, indices, vote)",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node index.js",
+    "start": "pm2 start ecosystem.config.cjs",
+    "stop": "pm2 stop imposteur",
+    "restart": "pm2 restart imposteur",
+    "delete": "pm2 delete imposteur",
+    "logs": "pm2 logs imposteur",
+    "status": "pm2 status",
+    "lint": "eslint .",
+    "smoke": "node scripts/smoke.js",
+    "mots": "node scripts/mots.js",
+    "loadtest": "RENDER_MAX_QUEUE=1000 node --import ./test/register-real-render.mjs scripts/loadtest.mjs",
+    "restore": "node scripts/restore.js",
+    "test": "node --import ./test/register.mjs --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "grammy": "1.48.0",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "15.15.0",
+    "pm2": "5.4.3"
+  }
+}
