@@ -14,6 +14,12 @@
 //   isOpenWord(w)  vrai si « /imposteur <w> » ouvre aussi une partie (ex. un nom de mode)
 //   onStart(chat, me)  facultatif : « /start » en privé ; retourne vrai si le jeu a répondu (ex. renvoi du rôle)
 //   menu           { commande: description } ajoutées au menu des commandes de Telegram
+//   profiles(chat) facultatif : Map numéro → { xp, jid, name }, l'XP gagnée dans ce jeu (un seul niveau pour tous les jeux)
+//   playsIn(me)    vrai si cette personne joue dans une partie en cours de ce jeu (« /role » en privé vise ce jeu)
+//   onButton(chat, me, data, isGroup)  boutons : retourne { text, alert, after? } ; `prefix` : début des callback_data du jeu (« l: »)
+//   onText(chat, me, text, mentioned, msg)  messages du groupe qui ne sont pas des commandes (votes, tir du chasseur, silence des morts) ; retourne vrai si traité
+//   onPrivateText(me, text)  messages privés qui ne sont pas des commandes (relais des loups) ; retourne vrai si traité
+//   ignoresChat(chat, text)  vrai pour un groupe annexe du jeu (la Meute, les Morts) : le bot n'y traite aucun message, sauf les commandes de liaison
 import { getSetting, setSetting } from '../storage/settings.js'
 
 const games = new Map()
@@ -48,5 +54,24 @@ export const gameForShortcut = (chat, word) => {
   if (has(last)) return last
   return listGames().find(has) || null
 }
+
+// Profils des autres jeux : chaque jeu (sauf L'Imposteur, déjà compté par ses statistiques) peut déclarer
+// `profiles(chat)` → Map numéro → { xp, jid, name } : l'XP gagnée dans ce jeu, qui s'ajoute au niveau unique du joueur.
+export const otherProfiles = (chat) => {
+  const total = new Map()
+  for (const d of games.values()) {
+    for (const [n, pr] of d.profiles?.(chat) || []) {
+      const cur = total.get(n)
+      total.set(n, { jid: pr.jid, name: pr.name || cur?.name || '', xp: (cur?.xp || 0) + pr.xp })
+    }
+  }
+  return total
+}
+export const otherGamesXp = (chat) => new Map([...otherProfiles(chat)].map(([n, pr]) => [n, pr.xp]))
+
+// Jeu où cette personne joue en ce moment (pour les raccourcis tapés en privé : « /role »)
+export const gameOfPlayer = (me, word) => listGames().find((d) => d.available && d.shortcuts?.has(word) && d.playsIn?.(me))
+// Jeu qui possède ces boutons (début de callback_data)
+export const gameByButton = (data) => listGames().find((d) => d.available && d.prefix && String(data).startsWith(d.prefix))
 
 export const gameMenu = () => Object.assign({}, ...listGames().filter((d) => d.available).map((d) => d.menu || {}))

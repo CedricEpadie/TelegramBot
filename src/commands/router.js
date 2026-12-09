@@ -6,7 +6,7 @@ import { checkCooldown } from '../core/cooldown.js'
 import { isAdmin } from '../core/admin.js'
 import { num, tag } from '../core/utils.js'
 import { hasId } from '../game/players.js'
-import { gameByWord, gameForShortcut } from '../hub/registry.js'
+import { gameByWord, gameForShortcut, gameOfPlayer } from '../hub/registry.js'
 import { hubCommand } from '../hub/commands.js'
 import '../games/index.js' // enregistre les jeux
 
@@ -36,7 +36,7 @@ export const handleCommand = async (chat, isGroup, me, text, mentioned = []) => 
     rest = args.slice(1).map((a) => a.toLowerCase())
     raw = body.replace(/^\S+\s*\S*\s*/, '')
     command = def.subcommands.get(word)
-  } else if ((def = gameForShortcut(chat, cmd))) {
+  } else if ((def = (!isGroup && gameOfPlayer(me, cmd)) || gameForShortcut(chat, cmd))) {
     word = cmd
     rest = args.map((a) => a.toLowerCase())
     raw = body.replace(/^\S+\s*/, '')

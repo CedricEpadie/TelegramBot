@@ -5,9 +5,7 @@ import { getTransport } from './transport-ref.js'
 import { senderOf, chatJid, isGroupType, userJid } from './identity.js'
 import { learn, idOfUsername } from './names.js'
 import { handleCommand } from '../commands/router.js'
-import { handleGameText } from '../game/phases/index.js'
-import { onButton } from '../game/buttons.js'
-import { getGame } from '../game/store.js'
+import { activeGameOf, gameByButton, listGames } from '../hub/registry.js'
 import { isGroupAllowed } from '../core/allowed.js'
 import { markChat } from '../storage/settings.js'
 
@@ -57,13 +55,14 @@ export const onMessage = async (msg) => {
   const isGroup = isGroupType(msg.chat)
 
   if (isGroup) {
+    if (listGames().some((d) => d.ignoresChat?.(chat, String(msg.text || msg.caption || '')))) return // groupe annexe d'un jeu (la Meute, les Morts) : aucune commande ni message de jeu
     if (!isGroupAllowed(chat)) return // ALLOWED_GROUPS : le bot ignore les groupes non listés
     markChat(chat, true)
   } else allowDm(chat)
 
   const original = String(msg.text || msg.caption || '') // les positions des mentions se mesurent sur le texte tel que reçu
   let text = original.trim()
-  if (!text) return
+  if (!text) return isGroup ? activeGameOf(chat)?.onText?.(chat, me, '', [], msg) : undefined // photo, autocollant… : seul le silence des morts s'y intéresse
   if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT) // un message démesuré n'a rien à faire dans le jeu : on le tronque
   if (text.startsWith(P)) {
     text = stripBotSuffix(text)
@@ -72,7 +71,8 @@ export const onMessage = async (msg) => {
   const mentioned = mentionedOf(msg, original, text.startsWith(P))
 
   if (text.startsWith(P)) return handleCommand(chat, isGroup, me, text, mentioned)
-  if (isGroup) return handleGameText(chat, me, text, mentioned, getGame(chat))
+  if (isGroup) return activeGameOf(chat)?.onText?.(chat, me, text, mentioned, msg)
+  for (const d of listGames()) if (d.available && d.onPrivateText && (await d.onPrivateText(me, text))) return
 }
 
 // Appui sur un bouton sous un message du bot : la réponse s'affiche dans une fenêtre visible par cette seule personne
@@ -81,14 +81,18 @@ export const onCallback = async (q) => {
   try {
     const me = senderOf(q.from)
     const chat = q.message?.chat && chatJid(q.message.chat)
-    if (!me || !chat || !isGroupType(q.message.chat)) return answer()
-    if (!isGroupAllowed(chat)) return answer()
-    const r = await onButton(chat, me, String(q.data || ''))
+    if (!me || !chat) return answer()
+    const isGroup = isGroupType(q.message.chat)
+    if (isGroup && !isGroupAllowed(chat)) return answer()
+    const data = String(q.data || '')
+    const def = gameByButton(data)
+    if (!def?.onButton) return answer()
+    const r = await def.onButton(chat, me, data, isGroup)
     await answer(r?.text, r?.alert ?? true)
     if (r?.after) await r.after() // ex. dernier vote reçu : on passe au dépouillement
     return
   } catch (e) {
-    console.error('[imposteur] erreur bouton :', e)
+    console.error('[bot] erreur bouton :', e)
     return answer('Une erreur est survenue, réessaie.', true)
   }
 }

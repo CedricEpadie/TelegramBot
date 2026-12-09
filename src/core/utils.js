@@ -8,6 +8,7 @@ export const tag = (jid) => '@' + num(jid)
 export const pick = (arr) => arr[randInt(arr.length)]
 // Durée aléatoire (en ms) entre min et max secondes
 export const jitterMs = (minS, maxS) => Math.round((minS + randFloat() * Math.max(0, maxS - minS)) * 1000)
+export const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export const shuffle = (arr) => {

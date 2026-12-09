@@ -6,6 +6,7 @@
 // « Session » = suite de parties d’un groupe séparées de moins de `sessionGapHours` heures.
 import { config } from '../config.js'
 import { getDb } from './db.js'
+import { otherGamesXp } from '../hub/registry.js'
 import { getSetting, setSetting } from './settings.js'
 
 const FOREVER = 8.64e15
@@ -226,7 +227,8 @@ export const groupStats = (groupJid, { since = 0, until = FOREVER } = {}, now = 
       /* prestige illisible : ignoré */
     }
   }
-  const all = new Map([...by].map(([num, h]) => [num, { num, ...aggregate(h, now), prestige: prest.get(num)?.n || 0, xpBase: prest.get(num)?.base || 0, champSeasons: champs.get(num) || 0, seasonTitles: crowns.get(num) || 0, defisDone: defis.get(num) || 0 }]))
+  const others = since === 0 && until === FOREVER ? otherGamesXp(groupJid) : new Map() // XP des autres jeux : un seul niveau, sur la période complète seulement
+  const all = new Map([...by].map(([num, h]) => [num, { num, ...aggregate(h, now), xpOther: others.get(num) || 0, prestige: prest.get(num)?.n || 0, xpBase: prest.get(num)?.base || 0, champSeasons: champs.get(num) || 0, seasonTitles: crowns.get(num) || 0, defisDone: defis.get(num) || 0 }]))
   const ranked = [...all.values()].sort(byRank)
   ranked.forEach((s, i) => {
     s.rank = i + 1

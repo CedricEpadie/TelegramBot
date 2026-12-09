@@ -84,7 +84,48 @@ export const createTransport = (bot) => {
     return { key: key(jid, first), ...stamp(first) }
   }
 
+  // Opérations sur un groupe (le bot doit en être administrateur) : fermeture, droits, expulsion, liens d'invitation
+  const botId = () => bot.botInfo?.id
+  const admin = {
+    getPermissions: async (jid) => (await api.getChat(chatId(jid))).permissions || {},
+    setPermissions: (jid, permissions) => api.setChatPermissions(chatId(jid), permissions),
+    // Droits du bot dans ce groupe : { admin, canDelete, canRestrict, canInvite } (null si on ne sait pas)
+    botRights: async (jid) => {
+      try {
+        const m = await api.getChatMember(chatId(jid), botId())
+        const owner = m.status === 'creator'
+        return { admin: owner || m.status === 'administrator', canDelete: owner || !!m.can_delete_messages, canRestrict: owner || !!m.can_restrict_members, canInvite: owner || !!m.can_invite_users }
+      } catch {
+        return null
+      }
+    },
+    // Retire quelqu'un du groupe sans l'y bannir : il pourra y revenir avec un nouveau lien
+    kick: async (jid, userJidValue) => {
+      await api.banChatMember(chatId(jid), chatId(userJidValue))
+      await api.unbanChatMember(chatId(jid), chatId(userJidValue), { only_if_banned: true })
+    },
+    // Lien d'invitation à usage unique
+    inviteLink: async (jid, name = '') => (await api.createChatInviteLink(chatId(jid), { member_limit: 1, ...(name ? { name: name.slice(0, 32) } : {}) })).invite_link,
+    // Statut d'une personne dans un groupe : 'creator' | 'administrator' | 'member' | 'restricted' | 'left' | 'kicked' | null (inconnu)
+    memberStatus: async (jid, userJidValue) => {
+      try {
+        return (await api.getChatMember(chatId(jid), chatId(userJidValue))).status
+      } catch {
+        return null
+      }
+    },
+    isMember: async (jid, userJidValue) => {
+      try {
+        const m = await api.getChatMember(chatId(jid), chatId(userJidValue))
+        return !['left', 'kicked'].includes(m.status)
+      } catch {
+        return false
+      }
+    },
+  }
+
   return {
+    admin,
     sendMessage,
     typing: (jid) => api.sendChatAction(chatId(jid), 'typing'),
     answerCallback: (queryId, text = '', alert = false) => api.answerCallbackQuery(queryId, { text: text || undefined, show_alert: !!(alert && text) }),

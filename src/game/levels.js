@@ -6,7 +6,8 @@ export const XP_PER_GAME = 10
 export const XP_PER_POINT = 3
 export const XP_PER_WIN = 5
 
-export const xpOf = (s) => Math.max(0, (s?.games || 0) * XP_PER_GAME + (s?.points || 0) * XP_PER_POINT + (s?.wins || 0) * XP_PER_WIN - (s?.xpBase || 0))
+// `xpOther` : XP gagnée dans les autres jeux du bot (Loup-Garou…) : un seul niveau pour tous les jeux
+export const xpOf = (s) => Math.max(0, (s?.games || 0) * XP_PER_GAME + (s?.points || 0) * XP_PER_POINT + (s?.wins || 0) * XP_PER_WIN + (s?.xpOther || 0) - (s?.xpBase || 0))
 export const xpForLevel = (level) => 25 * level * (level - 1)
 export const levelOfXp = (xp) => Math.max(1, Math.floor((1 + Math.sqrt(1 + (4 * Math.max(0, xp)) / 25)) / 2))
 
@@ -45,6 +46,6 @@ export const levelUps = (players, before, after) => {
 // Prestige : à partir du niveau 20, on repart au niveau 1 (XP de départ = XP total du moment) avec une étoile de plus.
 export const PRESTIGE_LEVEL = 20
 export const canPrestige = (s) => levelOf(s).level >= PRESTIGE_LEVEL
-export const totalXp = (s) => (s?.games || 0) * XP_PER_GAME + (s?.points || 0) * XP_PER_POINT + (s?.wins || 0) * XP_PER_WIN
+export const totalXp = (s) => (s?.games || 0) * XP_PER_GAME + (s?.points || 0) * XP_PER_POINT + (s?.wins || 0) * XP_PER_WIN + (s?.xpOther || 0)
 export const stars = (n) => (n > 0 ? (n <= 3 ? '⭐'.repeat(n) : `⭐×${n}`) : '')
 export const prestigeLabel = (n) => (n > 0 ? `Prestige ${n}` : '')

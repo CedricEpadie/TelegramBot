@@ -2,6 +2,13 @@
 // À chaque version qui change le jeu : ajouter une entrée en tête (3 ou 4 lignes courtes, côté joueurs).
 export const CHANGELOG = [
   {
+    version: '4.0.0',
+    items: [
+      '🐺 Le Loup-Garou arrive ! /loup ouvre une partie : ton rôle et tes actions de nuit arrivent en privé, par boutons. Le jour, on vote en mentionnant (@) son suspect.',
+      '⭐ Un seul niveau pour tous les jeux : chaque partie, d’Imposteur ou de Loup-Garou, rapporte de l’XP. /general : le classement tous jeux.',
+    ],
+  },
+  {
     version: '3.2.0',
     items: ['🎲 Nouvelle commande /jeux : la liste des jeux du bot. Le Loup-Garou arrive bientôt !'],
   },

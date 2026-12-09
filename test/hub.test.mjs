@@ -28,11 +28,11 @@ const fake = {
   menu: { go2: 'x' },
 }
 
-test('/jeux : liste les jeux, dit lequel est en cours ; Loup-Garou est annoncé « bientôt »', async () => {
+test('/jeux : liste les jeux, dit lequel est en cours ; Loup-Garou y figure', async () => {
   b.mark()
   await b.send(G, PL[0], '/jeux')
   assert.ok(b.has(/L’Imposteur/))
-  assert.ok(b.has(/Loup-Garou[\s\S]*Bientôt disponible/))
+  assert.ok(b.has(/Loup-Garou/) && !b.has(/Bientôt disponible/))
   assert.ok(b.has(/Aucune partie en cours/))
   b.mark()
   await b.send(G, PL[0], '/imposteur')
@@ -42,10 +42,15 @@ test('/jeux : liste les jeux, dit lequel est en cours ; Loup-Garou est annoncé 
   await b.send(G, PL[0], '/stop')
 })
 
-test('/loup : « arrive bientôt », sans rien ouvrir', async () => {
+test('/loup ouvre une salle de Loup-Garou ; /imposteur est alors refusé ; /stop la ferme', async () => {
   b.mark()
   await b.send(G, PL[0], '/loup')
-  assert.ok(b.has(/arrive bientôt/))
+  assert.ok(b.has(/Rejoindre/))
+  assert.equal(activeGameOf(G).id, 'loup')
+  b.mark()
+  await b.send(G, PL[1], '/imposteur')
+  assert.ok(b.has(/Loup-Garou est en cours/))
+  await b.send(G, PL[0], '/stop')
   assert.equal(activeGameOf(G), undefined)
 })
 
@@ -60,7 +65,7 @@ test('un seul jeu par groupe : un autre jeu en cours bloque /imposteur et /revan
     await b.send(FAKE, PL[0], '/revanche')
     assert.ok(b.has(/Jeu Test est en cours/))
     assert.equal(activeGameOf(FAKE).id, 'fake')
-    assert.equal(activeGameOf(G), undefined, 'les autres groupes ne sont pas concernés')
+    assert.equal(activeGameOf(G)?.id === 'fake', false, 'les autres groupes ne sont pas concernés')
   } finally {
     running.delete(FAKE)
     unregisterGame('fake')
@@ -110,10 +115,10 @@ test('commandes du bot : /id (groupe et privé), /start en privé, /aide', async
   assert.ok(b.has(/\/jeux/))
 })
 
-test('menu Telegram : /jeux et /imposteur, pas /loup tant qu’il n’est pas jouable', () => {
+test('menu Telegram : /jeux et /imposteur, et /loup', () => {
   const names = commandMenu().map((c) => c.command)
   assert.ok(names.includes('jeux') && names.includes('imposteur') && names.includes('id') && names.includes('top'))
-  assert.ok(!names.includes('loup'))
+  assert.ok(names.includes('loup') && names.includes('vivants'))
   assert.equal(new Set(names).size, names.length, 'aucun doublon')
   assert.ok(names.length <= 100)
 })

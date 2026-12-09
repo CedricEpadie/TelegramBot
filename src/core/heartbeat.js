@@ -17,10 +17,11 @@ const previous = readBeat()
 export const previousBeatTs = () => (typeof previous?.ts === 'number' ? previous.ts : null)
 
 let connected = false
-let gamesCount = () => 0
+const counters = []
+const gamesCount = () => counters.reduce((n, f) => n + f(), 0)
 // Nombre de parties en cours (écrit dans le battement : le déploiement attend qu'il tombe à 0)
 export const setGamesCounter = (fn) => {
-  gamesCount = fn
+  counters.push(fn) // un compteur par jeu : on additionne
 }
 const listeners = new Set()
 export const onConnectionChange = (fn) => listeners.add(fn)

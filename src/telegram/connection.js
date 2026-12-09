@@ -8,6 +8,7 @@ import { createTransport } from './transport.js'
 import { onMessage, onCallback, onMyChatMember, setBotUsername } from './messageHandler.js'
 import { chatJid } from './identity.js'
 import { resumeGames } from '../game/resume.js'
+import { listGames } from '../hub/registry.js'
 import { setConnected, downForMs, isConnected } from '../core/heartbeat.js'
 import { queueAlert, flushAlerts, appVersion } from '../core/alerts.js'
 import { commandMenu } from '../hub/menu.js'
@@ -54,8 +55,8 @@ const onOpen = (me) => {
   flushAlerts().catch(() => {})
   if (!resumed) {
     resumed = true
-    resumeGames()
-      .then((n) => n && console.log(`♻️ ${n} partie(s) reprise(s) après redémarrage`))
+    Promise.all([resumeGames(), ...listGames().filter((d) => d.available && d.resume).map((d) => d.resume())])
+      .then(([n]) => n && console.log(`♻️ ${n} partie(s) reprise(s) après redémarrage`))
       .catch((e) => console.error('[imposteur] reprise des parties :', e))
   }
 }

@@ -24,6 +24,13 @@ Pour que les messages fusionnés et les boutons restent propres, laisse les memb
 - Si le bot ne peut pas écrire à quelqu'un, le groupe le dit et affiche un bouton **« 👁️ Voir mon rôle »** de secours : le rôle s'affiche pour lui seul.
 - Pendant les indices, on écrit un mot dans le groupe quand c'est son tour. Au vote, on **mentionne (@)** son suspect : un seul @ par message, le dernier vote compte.
 
+## 6. Loup-Garou : droits et groupes annexes
+- **Groupe de jeu** : fais du bot un **administrateur** avec les droits « Supprimer des messages » et « Bannir/restreindre des membres ». Il ferme alors le groupe la nuit (les admins du groupe peuvent toujours écrire) et supprime les messages des morts. Sans ces droits, le jeu fonctionne mais sur la confiance (le bot le signale une fois).
+- **Actions de nuit** : boutons dans la conversation privée avec le bot (chacun doit avoir appuyé sur **Démarrer**). Le vote du jour se fait en **mentionnant (@)** le suspect, ou `/loup vote 3`.
+- **Meute** et **Morts** (facultatifs ; le Nécromancien n'apparaît qu'avec un groupe Morts relié) : Telegram interdit aux bots de créer des groupes. Crée à la main un groupe pour chacun, ajoute le bot comme **administrateur** (droits « Inviter » et « Bannir »), puis tape DANS ce groupe : `/loup meute <id du groupe de jeu>` ou `/loup morts <id>` (l'id : `/id` dans le groupe de jeu), par un admin du groupe de jeu. À chaque partie, les loups (ou les morts) reçoivent en privé un lien à usage unique ; le bot les retire (sans les bannir) à leur élimination et vide le groupe à la fin. `/loup meute delier` retire la liaison.
+- Si `ALLOWED_GROUPS` est rempli, ajoute-y aussi les groupes Meute et Morts.
+- Reprise : une partie interrompue par un redémarrage repart au début de la phase (jusqu'à `RESUME_MAX_MINUTES`).
+
 ## Limites à connaître
 - Telegram accepte ~20 messages par minute et par groupe : le bot s'en tient à 18 (`GROUP_MSGS_PER_MIN`) et peut donc être un peu plus lent avec 15 joueurs.
 - Mentions : une personne sans pseudo est mentionnée par son nom ; si le bot ne connaît pas encore un `@pseudo`, il l'apprend dès que la personne écrit dans le groupe (ou utilise la réponse à son message).

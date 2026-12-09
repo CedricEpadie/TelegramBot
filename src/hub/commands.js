@@ -2,7 +2,9 @@
 import { config } from '../config.js'
 import { say } from '../telegram/messenger.js'
 import { num } from '../core/utils.js'
-import { listGames, activeGameOf } from './registry.js'
+import { listGames, activeGameOf, otherProfiles } from './registry.js'
+import { groupStats } from '../storage/scores.js'
+import { levelOf, totalXp, stars } from '../game/levels.js'
 
 const P = config.prefix
 
@@ -20,8 +22,27 @@ export const jeuxText = (chat) => {
   )
 }
 
+// Classement général : l'XP gagnée dans tous les jeux (un seul niveau par joueur)
+export const generalRanking = (chat, limit = 10) => {
+  const rows = new Map()
+  for (const [n, s] of groupStats(chat)) rows.set(n, { num: n, name: s.name, xp: totalXp(s), level: levelOf(s).level, prestige: s.prestige || 0 })
+  for (const [n, pr] of otherProfiles(chat)) if (!rows.has(n)) rows.set(n, { num: n, name: pr.name, xp: pr.xp, level: levelOf({ xpOther: pr.xp }).level, prestige: 0 })
+  return [...rows.values()].sort((a, b) => b.xp - a.xp || a.num.localeCompare(b.num)).slice(0, limit)
+}
+
 export const HUB_COMMANDS = {
   jeux: { aliases: ['games'], groupOnly: false, run: ({ chat }) => say(chat, jeuxText(chat)) },
+  general: {
+    aliases: ['général'],
+    groupOnly: true,
+    run: ({ chat, isGroup }) => {
+      if (!isGroup) return say(chat, `🏆 Le classement général se consulte dans un groupe : *${P}general*.`)
+      const rows = generalRanking(chat)
+      if (!rows.length) return say(chat, `Aucune partie terminée ici pour l’instant. Tape *${P}jeux* pour choisir un jeu !`)
+      const medals = ['🥇', '🥈', '🥉']
+      return say(chat, `🏆 *Classement général* (tous les jeux)\n\n${rows.map((r, i) => `${medals[i] || '▫️'} ${(r.name || '').trim() || `Joueur ${r.num.slice(-4)}`} ${stars(r.prestige)} — niveau ${r.level}, ${r.xp} XP`).join('\n')}\n\n📈 Chaque partie de n’importe quel jeu rapporte de l’XP : un seul niveau pour tous les jeux.`)
+    },
+  },
   id: {
     groupOnly: false,
     run: ({ chat, isGroup, me }) =>
@@ -32,7 +53,9 @@ export const HUB_COMMANDS = {
     groupOnly: false,
     async run(ctx) {
       if (ctx.isGroup) return
-      for (const d of listGames()) if (d.available && (await d.onStart?.(ctx.chat, ctx.me))) return
+      let answered = false
+      for (const d of listGames()) if (d.available && (await d.onStart?.(ctx.chat, ctx.me))) answered = true
+      if (answered) return
       return say(ctx.chat, `🎲 Bienvenue ! Je t’enverrai ton rôle ici quand tu joueras. Ajoute-moi à ton groupe d’amis, puis tape *${P}jeux* pour voir les jeux et ouvrir une partie.`)
     },
   },

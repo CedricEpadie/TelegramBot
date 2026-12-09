@@ -18,6 +18,39 @@ export const createTransport = () => {
       sock.answers.push({ id, text, alert })
     },
     async setCommands() {},
+    // Opérations de groupe : tout est consigné dans `ops` ; `rights` et `members` se règlent dans les tests
+    ops: [],
+    rights: { admin: true, canDelete: true, canRestrict: true, canInvite: true },
+    members: new Set(),
+    statuses: new Map(), // « jid|utilisateur » → statut (administrator…)
+    permissions: { can_send_messages: true, can_send_photos: true, can_send_polls: false },
+    admin: {
+      async getPermissions() {
+        return { ...sock.permissions }
+      },
+      async setPermissions(jid, permissions) {
+        sock.ops.push(['setPermissions', jid, permissions])
+        if (!sock.rights) throw new Error('Forbidden: not enough rights')
+      },
+      async botRights() {
+        return sock.rights
+      },
+      async kick(jid, user) {
+        sock.ops.push(['kick', jid, user])
+        sock.members.delete(`${jid}|${user}`)
+      },
+      async inviteLink(jid, name) {
+        sock.ops.push(['inviteLink', jid, name])
+        if (!sock.rights?.canInvite) throw new Error('Forbidden')
+        return `https://t.me/+${Math.abs(Number(jid.split('@')[0]))}x${sock.ops.length}`
+      },
+      async memberStatus(jid, user) {
+        return sock.statuses?.get(`${jid}|${user}`) ?? (sock.members.has(`${jid}|${user}`) ? 'member' : null)
+      },
+      async isMember(jid, user) {
+        return sock.members.has(`${jid}|${user}`)
+      },
+    },
   }
   globalThis.__sock = sock
   return sock

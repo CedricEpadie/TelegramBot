@@ -106,6 +106,39 @@ const MIGRATIONS = [
   DELETE FROM results WHERE id NOT IN (SELECT MIN(id) FROM results GROUP BY group_jid, game_id, num);
   CREATE UNIQUE INDEX idx_results_game_player ON results (group_jid, game_id, num);
   `,
+  `
+  -- v3.3 : Loup-Garou (statistiques, mémoire des rôles, parties en cours)
+  CREATE TABLE loup_results (     -- une ligne par joueur et par partie terminée
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id   TEXT NOT NULL,
+    group_jid TEXT NOT NULL,
+    num       TEXT NOT NULL,
+    jid       TEXT NOT NULL,
+    name      TEXT,
+    role      TEXT NOT NULL,
+    won       INTEGER NOT NULL,
+    survived  INTEGER NOT NULL,
+    mayor     INTEGER NOT NULL,
+    xp        INTEGER NOT NULL,   -- XP gagnée (s'ajoute à celle des autres jeux)
+    nights    INTEGER NOT NULL,
+    players   INTEGER NOT NULL,
+    ts        INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX idx_loup_results_game_player ON loup_results (group_jid, game_id, num);
+  CREATE INDEX idx_loup_results_group ON loup_results (group_jid, ts);
+  CREATE TABLE loup_role_history (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat TEXT NOT NULL,
+    num  TEXT NOT NULL,
+    role TEXT NOT NULL
+  );
+  CREATE INDEX idx_loup_role_history ON loup_role_history (chat, num, id);
+  CREATE TABLE loup_saves (
+    key      TEXT PRIMARY KEY,
+    saved_at INTEGER NOT NULL,
+    data     TEXT NOT NULL
+  );
+  `,
 ]
 
 let db = null

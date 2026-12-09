@@ -8,7 +8,7 @@ src/
 ├── hub/         registre des jeux, commandes du bot (/jeux, /id, /start), menu Telegram
 ├── games/       un dossier par jeu : <id>/index.js déclare le jeu au registre
 │   ├── imposteur/   (le code historique du jeu est encore dans src/game, src/commands, src/render… : il y sera rangé)
-│   └── loup/        annoncé « bientôt » (étape 2)
+│   └── loup/        Loup-Garou (config, roles, night, day, deaths, sideGroups, saves, stats, commands, handlers…)
 ├── storage/, core/, render/   base SQLite, utilitaires, kit d'images (partagés)
 ```
 
@@ -25,9 +25,9 @@ src/
 4. Tester le contrat comme dans `test/hub.test.mjs` (un faux jeu y sert d'exemple).
 
 ## Profil des joueurs (prévu)
-Un **niveau / XP / prestige global** par joueur, alimenté par tous les jeux, et des **statistiques et classements par jeu**. Chaque jeu fournira ses statistiques ; le profil global additionnera leur XP. Mise en place avec l'arrivée du Loup-Garou (étape 2).
+Un **niveau / XP / prestige global** par joueur, alimenté par tous les jeux, et des **statistiques et classements par jeu**. Chaque jeu garde ses statistiques ; l'XP des jeux autres que L'Imposteur est exposée par `profiles(chat)` (registre) et s'ajoute au niveau via `xpOther` (`groupStats` → `levelOf`). `/general` : classement tous jeux. Limite : un joueur qui n'a joué qu'au Loup-Garou n'a pas encore de prestige (il se débloque dès sa première partie d'Imposteur). Hooks de jeu : `prefix`/`onButton`, `onText`, `onPrivateText`, `playsIn`, `ignoresChat`, `resume`, `profiles` (voir `src/hub/registry.js`).
 
-## Loup-Garou : choix d'adaptation à Telegram (étape 2)
+## Loup-Garou : choix d'adaptation à Telegram (réalisé en v4.0.0)
 - Un bot Telegram ne peut pas créer de groupe : la **Meute** (loups) et le **groupe des Morts** (nécromancien) sont deux **groupes créés à la main**, où le bot est administrateur, et dont les joueurs sont invités par lien à chaque partie.
 - **Actions de nuit** (garde, voyante, loups, sorcière) : **boutons dans la conversation privée** avec le bot.
 - Le bot doit être **administrateur** du groupe de jeu pour fermer le groupe la nuit (permissions) et supprimer les messages des morts.

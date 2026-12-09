@@ -1,6 +1,6 @@
 # 🎲 Bot Telegram — Jeux de groupe
 
-Un seul bot, plusieurs jeux (voir `docs/ARCHITECTURE.md`) : **🕵️ L'Imposteur** (disponible) et **🐺 Loup-Garou** (bientôt). `/jeux` liste les jeux ; une seule partie à la fois par groupe.
+Un seul bot, plusieurs jeux (voir `docs/ARCHITECTURE.md`) : **🕵️ L'Imposteur** (disponible) et **🐺 Loup-Garou** (disponible). `/jeux` liste les jeux ; une seule partie à la fois par groupe.
 
 L'Imposteur : jeu
 pour groupes Telegram : un mot secret, des indices, un débat, un vote. Chaque joueur reçoit son rôle **en message privé** du bot, et on vote en **mentionnant (@)** le suspect dans le groupe.
@@ -242,6 +242,7 @@ entière de plusieurs minutes s'exécute en quelques secondes, sans réseau. `te
 
 ## Historique
 
+- **v4.0.0 — Loup-Garou** : portage de Wolf sur le socle. Rôles et actions de nuit **par boutons en privé**, vote du jour **par @mention** (ou `/loup vote 3`), maire, chasseur public, nécromancien et mentaliste, groupe fermé la nuit et messages des morts supprimés (bot admin), **Meute** et **Morts** = groupes créés à la main, reliés avec `/loup meute <id>` / `/loup morts <id>`, reprise après redémarrage. **XP globale** : un seul niveau pour tous les jeux, `/general` (classement tous jeux), `/loup top`, `/loup stats`. Non repris de Wolf : cartes en images, surnoms/titres, versus, records, revanche, paris des spectateurs.
 - **v3.2.0 — socle « jeux »** : registre des jeux, `/jeux`, une partie à la fois par groupe, raccourcis qui visent la partie en cours ; L'Imposteur est branché dessus, Loup-Garou annoncé « bientôt ».
 - **v3.1.0** : retour aux rôles en message privé et au vote par @mention (les boutons seuls étaient souvent manqués).
 - **v3.0.0 — passage à Telegram** : plus de WhatsApp (ni QR code, ni numéro, ni risque de bannissement du numéro). Rôles en message privé (bouton de secours), vote par @mention,

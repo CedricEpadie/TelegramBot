@@ -1,0 +1,284 @@
+// 🕹️ Commandes « /loup … »
+import { config } from '../../config.js'
+import { say } from '../../telegram/messenger.js'
+import { getBotUsername } from '../../telegram/messageHandler.js'
+import { maintenanceActive, MAINTENANCE_TEXT } from '../../core/maintenance.js'
+import { onCooldown } from '../../core/cooldown.js'
+import { norm, num, tag } from '../../core/utils.js'
+import { isAdmin } from '../../core/admin.js'
+import { otherActiveGame, markLastGame } from '../../hub/registry.js'
+import { weekWindow, groupStats } from '../../storage/scores.js'
+import { levelOf, stars } from '../../game/levels.js'
+import { MIN_PLAYERS, MAX_PLAYERS, LOBBY_SECONDS, SELF_DESTRUCT } from './config.js'
+import { games, putGame } from './state.js'
+import { findPlayer, jidsOf, listOf, living, toPlayer } from './players.js'
+import { ROLES, ROLE_ORDER } from './roles.js'
+import { tell } from './narrator.js'
+import { waitStep, finishStep } from './timers.js'
+import { beginGame, roleCardText } from './flow.js'
+import { abort } from './lifecycle.js'
+import { registerVote } from './day.js'
+import { isVotePhase } from './mayor.js'
+import { RULES, ROLES_TEXT, HELP } from './texts.js'
+import { sendPrivate, botRights, isChatAdmin } from './io.js'
+import { resendWolfLink, resendDeadLink } from './sideGroups.js'
+import { linkedGroup, setLink, clearLink, sideGroupOf } from './links.js'
+import { topOf, statsOf, profiles } from './stats.js'
+
+const P = config.prefix
+const logError = (e) => console.error('[loup]', e)
+const MEDALS = ['🥇', '🥈', '🥉']
+const botLink = () => {
+  const u = getBotUsername()
+  return u ? `https://t.me/${u}?start=role` : 'le bot'
+}
+
+// ───────── Salle d'attente ─────────
+const open = {
+  name: 'open',
+  async run({ chat, me, game: g }) {
+    if (g) {
+      return say(chat, g.phase === 'lobby' ? `⏳ Une partie attend des joueurs (${g.players.length}/${MAX_PLAYERS}). Rejoins-la avec *${P}loup join* !` : '⚠️ Une partie est déjà en cours dans ce groupe.')
+    }
+    const other = otherActiveGame(chat, 'loup')
+    if (other) return say(chat, `⚠️ ${other.emoji} ${other.name} est en cours dans ce groupe : termine-le (ou *${P}stop*) avant de lancer une autre partie.`)
+    if (maintenanceActive()) return say(chat, MAINTENANCE_TEXT)
+    markLastGame(chat, 'loup')
+    const starter = toPlayer(me)
+    const created = { key: chat, gameId: `${chat}#${Date.now()}`, phase: 'lobby', starter, players: [starter], timer: null, ticks: [], deadline: 0, prompts: new Map(), nightNo: 0 }
+    putGame(created)
+    const rights = await botRights(chat)
+    const warn = rights && !rights.canRestrict ? `\n⚠️ Je ne suis pas *admin* (droit « Bannir/restreindre ») : je ne pourrai pas fermer le groupe la nuit ni supprimer les messages des morts. Faites-moi admin !` : ''
+    waitStep(created, LOBBY_SECONDS, {
+      marks: [90, 60, 30, 10],
+      tick: (m) => say(chat, `⏳ Départ dans *${m} s* — ${created.players.length}/${MAX_PLAYERS} joueurs (minimum ${MIN_PLAYERS}).\n👥 ${listOf(created.players)}\n➡️ Rejoindre : *${P}loup join*`, jidsOf(created.players)),
+    })
+      .then(() => (games.get(chat) === created && created.phase === 'lobby' ? beginGame(chat) : undefined))
+      .catch(logError)
+    return say(
+      chat,
+      `${tell('lobbyIntro')}\n\n🎭 Rôles : ${ROLE_ORDER.map((r) => ROLES[r].emoji).join(' ')} (*${P}loup roles*)\n👥 Joueurs (1/${MAX_PLAYERS}, minimum ${MIN_PLAYERS}) : ${tag(me.jid)}\n` +
+        `➡️ Rejoindre : *${P}loup join*\n▶️ Lancer : *${P}loup go* (lanceur), sinon départ automatique dans *${LOBBY_SECONDS} s*\n` +
+        `📩 Pense à ouvrir ma conversation (${botLink()}) et à appuyer sur *Démarrer* : tes actions de nuit arrivent en privé.\n📖 Règles : *${P}loup regles*${warn}`,
+      [me.jid]
+    )
+  },
+}
+
+const join = {
+  name: 'join',
+  aliases: ['rejoindre'],
+  async run({ chat, game: g, me }) {
+    if (!g) return say(chat, `Aucune partie ouverte. Lance-en une avec *${P}loup*.`)
+    if (g.phase !== 'lobby') return say(chat, 'La partie a déjà commencé, rendez-vous à la prochaine ! 😉')
+    if (findPlayer(g, me.ids)) return say(chat, 'Tu es déjà dans la partie 😉')
+    if (g.players.length >= MAX_PLAYERS) return say(chat, `La partie est complète (${MAX_PLAYERS} joueurs max).`)
+    g.players.push(toPlayer(me))
+    const missing = MIN_PLAYERS - g.players.length
+    await say(
+      chat,
+      `✅ ${tag(me.jid)} rejoint la partie ! (${g.players.length}/${MAX_PLAYERS})\n👥 ${listOf(g.players)}\n` + (missing > 0 ? `⏳ Il manque encore *${missing}* joueur(s) pour démarrer.` : `✅ Assez de joueurs ! Le lanceur peut taper *${P}loup go*.`),
+      jidsOf(g.players)
+    )
+    if (g.players.length >= MAX_PLAYERS) {
+      await say(chat, '🚪 Salle complète : on démarre tout de suite !')
+      beginGame(chat).catch(logError)
+    }
+  },
+}
+
+const leave = {
+  name: 'quitter',
+  aliases: ['leave'],
+  async run({ chat, game: g, me }) {
+    if (!g || g.phase !== 'lobby') return say(chat, 'On ne peut quitter que pendant l’attente des joueurs.')
+    const p = findPlayer(g, me.ids)
+    if (!p) return say(chat, 'Tu n’es pas dans la partie 😉')
+    g.players = g.players.filter((x) => x !== p)
+    if (!g.players.length) {
+      await abort(g)
+      return say(chat, `🚪 ${tag(me.jid)} quitte la partie. Plus personne : salle fermée.`, [me.jid])
+    }
+    const handover = g.starter === p
+    if (handover) g.starter = g.players[0]
+    return say(chat, `🚪 ${tag(me.jid)} quitte la partie (${g.players.length}/${MAX_PLAYERS}).${handover ? `\n▶️ ${tag(g.starter.jid)} devient le lanceur.` : ''}`, [me.jid, ...(handover ? [g.starter.jid] : [])])
+  },
+}
+
+const go = {
+  name: 'go',
+  aliases: ['start', 'lancer'],
+  async run({ chat, game: g, isStarter }) {
+    if (!g || g.phase !== 'lobby') return say(chat, 'Aucune partie en attente de lancement.')
+    if (!isStarter) return say(chat, 'Seul le lanceur peut démarrer la partie 😉')
+    beginGame(chat, true).catch(logError)
+  },
+}
+
+const stop = {
+  name: 'stop',
+  aliases: ['fin'],
+  async run({ chat, game: g, isStarter, me }) {
+    if (!g) return say(chat, 'Aucune partie en cours.')
+    if (!isStarter && !isAdmin(me)) return say(chat, 'Seul le lanceur peut annuler la partie 😉')
+    const wasLobby = g.phase === 'lobby'
+    await abort(g)
+    return say(chat, '🛑 Partie annulée.' + (wasLobby ? '' : ' Le groupe est rouvert.'))
+  },
+}
+
+// ───────── En jeu ─────────
+const SELF_WORDS = new Set(['moi', 'me', 'soi', 'moimeme', 'moi-meme'])
+const vote = {
+  name: 'vote',
+  async run({ chat, game: g, me, mentioned, rest }) {
+    if (!g || !isVotePhase(g)) return say(chat, 'Le vote n’est possible que pendant la phase de vote.')
+    const voter = findPlayer(g, me.ids)
+    if (!voter || !voter.alive) return say(chat, 'Seuls les joueurs en vie peuvent voter.')
+    const word = norm(rest[0] || '')
+    let target = null
+    if (SELF_WORDS.has(word)) target = voter
+    else if (/^\d{1,2}$/.test(word)) {
+      target = g.voteList?.[Number(word) - 1]
+      if (!target) return say(chat, `Numéro invalide : choisis entre 1 et ${g.voteList?.length || '?'} (voir la liste).`)
+    } else if (mentioned.length === 1) target = mentioned[0]
+    if (!target) return say(chat, `Pour voter : *mentionne (@)* le suspect, ou *${P}loup vote 3* (numéro de la liste)${g.phase === 'mayor' ? ` ou *${P}loup vote moi*` : ''}.`)
+    return registerVote(g, voter, target, true)
+  },
+}
+const voteSelf = { name: 'moi', run: (ctx) => vote.run({ ...ctx, rest: ['moi'], mentioned: [] }) }
+
+const skip = {
+  name: 'passer',
+  aliases: ['skip'],
+  async run({ chat, game: g, isStarter }) {
+    if (!g || g.phase !== 'day') return say(chat, 'Il n’y a pas de débat à passer pour le moment.')
+    if (!isStarter) return say(chat, 'Seul le lanceur peut passer le débat 😉')
+    finishStep(g)
+  },
+}
+
+// ───────── Informations ─────────
+const playerGame = (me) => [...games.values()].find((x) => x.players.some((p) => p.role) && findPlayer(x, me.ids))
+
+const role = {
+  name: 'role',
+  aliases: ['carte', 'rôle'],
+  groupOnly: false,
+  async run({ chat, isGroup, me }) {
+    const g = playerGame(me)
+    if (!g) return say(chat, 'Je ne te trouve dans aucune partie en cours (ou les rôles ne sont pas encore distribués).')
+    if (onCooldown(`role:${num(me.jid)}`, 10)) return say(chat, '⏳ Patiente quelques secondes avant de redemander ton rôle.')
+    const p = findPlayer(g, me.ids)
+    const ok = await sendPrivate(p, roleCardText(g, p), { destruct: SELF_DESTRUCT })
+    await resendWolfLink(g, p).catch(() => {})
+    await resendDeadLink(g, p).catch(() => {})
+    if (!isGroup) return
+    if (ok) return say(chat, `📩 ${tag(me.jid)}, je t’ai renvoyé ton rôle en privé.`, [me.jid])
+    return say(chat, `⚠️ ${tag(me.jid)}, je ne peux pas t’écrire. Ouvre ${botLink()} et appuie sur *Démarrer*, puis retape *${P}role*.`, [me.jid])
+  },
+}
+
+const phaseLabel = (g) => ({ lobby: '🚪 Salle d’attente', roles: '🎴 Distribution des rôles', night: `🌙 Nuit ${g.nightNo}`, day: `☀️ Jour ${g.nightNo} — débat`, vote: `🗳️ Jour ${g.nightNo} — vote`, hunter: '🏹 Tir du chasseur', mayor: '👑 Élection du maire', tie: '⚖️ Égalité : le maire tranche', succession: '👑 Succession du maire' })[g.phase] || g.phase
+const state = {
+  name: 'etat',
+  aliases: ['statut'],
+  run({ chat, game: g }) {
+    if (!g) return say(chat, `Aucune partie en cours. Lance-en une avec *${P}loup*.`)
+    const dead = g.players.filter((p) => !p.alive)
+    const left = g.deadline ? Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000)) : null
+    return say(
+      chat,
+      `📊 *État de la partie*\n\n🧭 ${phaseLabel(g)}\n👥 En vie (${living(g).length}/${g.players.length}) : ${listOf(living(g))}\n` + (g.mayor ? `👑 Maire : ${tag(g.mayor.jid)}\n` : '') + (dead.length ? `💀 Morts : ${listOf(dead)}\n` : '') + (left !== null && g.phase !== 'night' ? `⏱️ Temps restant : *${left} s*\n` : ''),
+      jidsOf(g.players)
+    )
+  },
+}
+const alivePlayers = {
+  name: 'vivants',
+  aliases: ['liste'],
+  run({ chat, game: g }) {
+    if (!g) return say(chat, 'Aucune partie en cours.')
+    const list = g.phase === 'lobby' ? g.players : living(g)
+    return say(chat, `👥 *${g.phase === 'lobby' ? 'Inscrits' : 'Joueurs en vie'}* (${list.length})\n${list.map((p, i) => `${i + 1}. ${tag(p.jid)}${p === g.mayor ? ' 👑' : ''}`).join('\n')}`, jidsOf(list))
+  },
+}
+
+const named = (e) => (e.name || '').trim() || `Joueur ${String(e.num).slice(-4)}`
+const top = {
+  name: 'top',
+  async run({ chat, rest }) {
+    const w = rest.map(norm)
+    const camp = w.some((x) => /^loups?$/.test(x)) ? 'loup' : w.some((x) => /^villag/.test(x)) ? 'village' : null
+    const week = w.some((x) => /^sem/.test(x))
+    const rows = topOf(chat, { since: week ? weekWindow().since : 0, camp })
+    const label = `${week ? 'de la semaine' : 'depuis le début'}${camp ? ` — ${camp === 'loup' ? 'loups' : 'villageois'}` : ''}`
+    if (!rows.length) return say(chat, `Aucune partie de Loup-Garou terminée ${week ? 'cette semaine' : 'pour l’instant'}. Lancez-en une avec *${P}loup* ! 🐺`)
+    const lines = rows.map((e, i) => `${MEDALS[i] || '▫️'} ${named(e)} — ${e.wins} victoire(s) / ${e.played} partie(s)`)
+    return say(chat, `🏆 *Classement du Loup-Garou* (${label})\n\n${lines.join('\n')}\n\n📈 *${P}loup stats* : ton profil • *${P}general* : classement tous jeux\n🔎 *${P}loup top semaine* • *top loup* • *top villageois*`)
+  },
+}
+
+const stats = {
+  name: 'stats',
+  aliases: ['stat', 'profil'],
+  async run({ chat, me, mentioned }) {
+    const who = mentioned[0] || me.jid
+    const n = num(who)
+    const s = statsOf(chat, n)
+    if (!s) return say(chat, `📈 ${tag(who)} n’a pas encore terminé de partie de Loup-Garou ici. Lancez-en une avec *${P}loup* !`, [who])
+    const base = groupStats(chat).get(n) || {}
+    const lv = levelOf({ ...base, xpOther: profiles(chat).get(n)?.xp || 0 })
+    const rate = Math.round((s.wins / s.played) * 100)
+    const roles = Object.entries(s.roles).sort((a, b) => b[1] - a[1]).map(([r, k]) => `${ROLES[r]?.emoji || '❔'} ×${k}`).join('  ')
+    return say(
+      chat,
+      `📈 *Loup-Garou — ${tag(who)}*\n\n⭐ Niveau *${lv.level}* ${lv.name} ${stars(base.prestige)} — ${lv.xp} XP (tous jeux confondus, ${s.xp} XP au Loup-Garou)\n` +
+        `🎮 Parties : *${s.played}* • 🏆 Victoires : *${s.wins}* (${rate} %)\n🐺 Victoires en loup : ${s.winsWolf} • 🏡 en village : ${s.winsVillage}\n` +
+        `🔥 Série : ${s.streak} (record ${s.bestStreak})\n🫀 Survivant : ${s.survived} fois • 👑 Maire : ${s.mayor} fois\n🎭 Rôles joués : ${roles}`,
+      [who]
+    )
+  },
+}
+
+const roles = { name: 'roles', run: ({ chat }) => say(chat, ROLES_TEXT()) }
+const rules = { name: 'regles', aliases: ['regle', 'rules'], run: ({ chat }) => say(chat, RULES()) }
+const help = { name: 'aide', aliases: ['help'], groupOnly: false, run: ({ chat }) => say(chat, HELP()) }
+
+// ───────── Groupes annexes : « /loup meute <id du groupe de jeu> » tapé DANS le groupe annexe ─────────
+const linkCommand = (kind, label, emoji) => ({
+  name: kind === 'pack' ? 'meute' : 'morts',
+  async run({ chat, me, rest, game: g }) {
+    const arg = (rest[0] || '').replace(/^\+/, '')
+    // Dans le groupe de jeu : état de la liaison
+    if (!arg || arg === 'etat') {
+      const linked = linkedGroup(chat, kind)
+      return say(chat, linked ? `${emoji} Le groupe « ${label} » est relié (${num(linked)}). *${P}loup ${kind === 'pack' ? 'meute' : 'morts'} delier* pour le retirer.` : `${emoji} Aucun groupe « ${label} » relié.\n1️⃣ Crée un groupe, ajoute-moi comme *administrateur* (inviter + bannir)\n2️⃣ Dans ce groupe, tape : *${P}loup ${kind === 'pack' ? 'meute' : 'morts'} ${num(chat)}*`)
+    }
+    if (arg === 'delier') {
+      const main = sideGroupOf(chat)?.main || chat // tapé dans le groupe annexe ou dans le groupe de jeu
+      if (!(await isChatAdmin(main, me.jid)) && !isAdmin(me)) return say(chat, 'Seul un administrateur du groupe de jeu peut délier.')
+      clearLink(main, kind)
+      return say(chat, `${emoji} Groupe « ${label} » délié.`)
+    }
+    if (!/^-?\d+$/.test(arg)) return say(chat, `Utilisation : *${P}loup ${kind === 'pack' ? 'meute' : 'morts'} <id du groupe de jeu>* (l'id s'obtient avec *${P}id* dans ce groupe).`)
+    const main = `${arg}@g.tg`
+    if (main === chat) return say(chat, 'Ce doit être un autre groupe que celui où tu tapes la commande.')
+    if (!(await isChatAdmin(main, me.jid)) && !isAdmin(me)) return say(chat, 'Seul un administrateur du groupe de jeu peut relier ce groupe.')
+    if (games.get(main)) return say(chat, 'Une partie est en cours dans ce groupe de jeu : réessaie après.')
+    if (linkedGroup(main, kind === 'pack' ? 'dead' : 'pack') === chat) return say(chat, 'Ce groupe sert déjà d’autre groupe annexe.')
+    const rights = await botRights(chat)
+    if (!rights?.admin || !rights.canInvite || !rights.canRestrict) return say(chat, `⚠️ Je dois être *administrateur* de ce groupe avec les droits « Inviter » et « Bannir/restreindre ». Corrige-le puis retape la commande.`)
+    setLink(main, kind, chat)
+    return say(chat, `${emoji} Groupe « ${label} » relié au groupe de jeu ${arg}. À la prochaine partie, ${kind === 'pack' ? 'les loups recevront en privé un lien d’invitation' : 'les morts recevront en privé un lien d’invitation'}.`)
+  },
+})
+const pack = linkCommand('pack', 'Meute', '🐺')
+const dead = linkCommand('dead', 'Morts', '👻')
+
+const COMMANDS = [open, join, leave, go, stop, vote, voteSelf, skip, role, state, alivePlayers, top, stats, roles, rules, help, pack, dead]
+export const openCommand = open
+export const bySubcommand = new Map(COMMANDS.flatMap((c) => [c.name, ...(c.aliases || [])].map((w) => [w, c])))
+export const SHORTCUTS = ['join', 'go', 'stop', 'vote', 'moi', 'passer', 'role', 'etat', 'vivants', 'top', 'stats', 'quitter']
+export const byShortcut = new Map(SHORTCUTS.map((w) => [w, bySubcommand.get(w)]))
+export const MENU = { loup: 'Ouvrir une partie de Loup-Garou', passer: 'Passer le débat (lanceur)', vivants: 'Joueurs en vie' }
