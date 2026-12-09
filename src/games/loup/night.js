@@ -2,7 +2,8 @@
 import {
   NIGHT_STEP_SECONDS, NIGHT_WOLF_SECONDS, NIGHT_MIN_STEP, NIGHT_NECRO_SECONDS, REVEAL_ROLES, VOYANTE_REVEAL_NAME,
 } from './config.js'
-import { say, sendPrivate, lockGroup } from './io.js'
+import { say, sendImage, sendPrivateImage, lockGroup } from './io.js'
+import { bigCard, listCard } from './cards/render.js'
 import { pick, shuffle, sleep, tag } from '../../core/utils.js'
 import { rand } from '../../core/random.js'
 import { alive, jidsOf, listOf, living, plainName } from './players.js'
@@ -77,7 +78,8 @@ const stepVoyante = (g) =>
         onPick: async (t) => {
           g.night.seen = t
           const R = ROLES[t.role]
-          await sendPrivate(seer, `🔮 *Vision* : ${plainName(t)} est ${R.emoji} *${R.label}*\n_Le village connaîtra ce rôle, mais pas ton nom ni ta cible._`, { destruct: 120 })
+          const vision = `🔮 *Vision* : ${plainName(t)} est ${R.emoji} *${R.label}*`
+          await sendPrivateImage(seer, () => bigCard({ role: t.role, title: R.label, subtitle: `Vision : ${plainName(t)} est…`, lines: ['Le village connaîtra ce rôle', 'mais pas ton nom ni ta cible.'], footer: 'Elle s’efface toute seule' }), { caption: vision, fallback: `${vision}\n_Le village connaîtra ce rôle, mais pas ton nom ni ta cible._`, destruct: 120 })
           finishStep(g)
         },
       })
@@ -96,7 +98,11 @@ const stepLoups = (g) =>
       // Meute reliée : le groupe s'ouvre pour la concertation ; le vote se fait toujours avec les boutons de la carte privée
       if (g.wolfGroup?.present) {
         await setWolfGroupOpen(g, true)
-        await say(g.wolfGroup.jid, `🌙 *Nuit ${g.nightNo}* — à vous de jouer, la meute ! Concertez-vous ici, puis votez avec les boutons de ma carte privée (⏱️ ${NIGHT_WOLF_SECONDS} s).`, jidsOf(wolves))
+        const intro = `🌙 *Nuit ${g.nightNo}* — à vous de jouer, la meute ! Concertez-vous ici, puis votez avec les boutons de ma carte privée (⏱️ ${NIGHT_WOLF_SECONDS} s).`
+        await sendImage(g.wolfGroup.jid, () => listCard({ role: 'loup', title: 'QUI DÉVORER ?', subtitle: `Nuit ${g.nightNo} • ${NIGHT_WOLF_SECONDS} s`, items: targets, notes: ['Concertez-vous ici,', 'puis votez en privé avec les boutons.'] }), {
+          caption: intro,
+          mentions: jidsOf(wolves),
+        })
       }
       for (const w of wolves) {
         const mates = wolves.filter((x) => x !== w).map(plainName)
@@ -156,18 +162,18 @@ const stepSorciere = (g) =>
       const items = shuffle(living(g).filter((p) => p !== witch))
       const sid = sidOf(g)
       const subtitle = victim ? `Les loups ont attaqué : *${plainName(victim)}*` : 'Les loups n’ont attaqué personne cette nuit'
-      const text =
-        `🧙‍♀️ *TES POTIONS*\n${subtitle}\n\n` +
-        `Potion de vie : ${g.witch.life ? 'disponible' : 'utilisée'} • Potion de mort : ${g.witch.death ? 'disponible' : 'utilisée'}\n` +
-        'Une seule potion par nuit.'
-      const pr = { kind: 'witch', list: items, victim, g, text, stage: 'main' }
+      const potions = `Potion de vie : ${g.witch.life ? 'disponible' : 'utilisée'} • Potion de mort : ${g.witch.death ? 'disponible' : 'utilisée'}`
+      const text = `🧙‍♀️ *TES POTIONS*\n${subtitle}\n\n${potions}\nUne seule potion par nuit.`
+      const caption = `🧙‍♀️ *TES POTIONS*\n${subtitle}\n${potions}`
+      const pr = { kind: 'witch', list: items, victim, g, text, caption, stage: 'main' }
       g.prompts.set(witch, pr)
       const rows = []
       if (g.witch.life && victim) rows.push([{ text: `💚 Sauver ${plainName(victim)}`.slice(0, 40), data: `l:${sid}:w:life` }])
       if (g.witch.death) rows.push([{ text: '☠️ Empoisonner quelqu’un…', data: `l:${sid}:w:death` }])
       rows.push([{ text: '⏭️ Ne rien faire', data: `l:${sid}:w:none` }])
       pr.menu = rows
-      pr.msg = await sendPrivate(witch, text, { buttons: rows })
+      const cardSub = victim ? `Les loups ont attaqué : ${plainName(victim)}` : 'Les loups n’ont attaqué personne'
+      pr.msg = await sendPrivateImage(witch, () => listCard({ role: 'sorciere', title: 'TES POTIONS', subtitle: cardSub, items, notes: [potions, 'Une seule potion par nuit.'] }), { caption, fallback: text, buttons: rows })
     },
   })
 

@@ -6,7 +6,7 @@
 // « Session » = suite de parties d’un groupe séparées de moins de `sessionGapHours` heures.
 import { config } from '../config.js'
 import { getDb } from './db.js'
-import { otherGamesXp } from '../hub/registry.js'
+import { otherGamesXp, otherProfiles } from '../hub/registry.js'
 import { getSetting, setSetting } from './settings.js'
 
 const FOREVER = 8.64e15
@@ -181,7 +181,7 @@ const aggregate = (history, now) => {
     early: history.filter((r) => hour(r) >= 5 && hour(r) < 9).length, // entre 5 h et 9 h
     form: history.slice(-10).map((r) => ({ won: !!r.won, role: r.role })),
     name: [...history].reverse().find((r) => r.name)?.name || null,
-    jid: history.at(-1).jid,
+    jid: history.at(-1)?.jid || null,
   }
   // comportement cumulé (surnoms, titres, défis)
   s.rightVotes = sum('right')
@@ -228,7 +228,13 @@ export const groupStats = (groupJid, { since = 0, until = FOREVER } = {}, now = 
     }
   }
   const others = since === 0 && until === FOREVER ? otherGamesXp(groupJid) : new Map() // XP des autres jeux : un seul niveau, sur la période complète seulement
-  const all = new Map([...by].map(([num, h]) => [num, { num, ...aggregate(h, now), xpOther: others.get(num) || 0, prestige: prest.get(num)?.n || 0, xpBase: prest.get(num)?.base || 0, champSeasons: champs.get(num) || 0, seasonTitles: crowns.get(num) || 0, defisDone: defis.get(num) || 0 }]))
+  // Un joueur qui n'a joué qu'à un autre jeu (Loup-Garou…) a lui aussi un profil global : niveau, prestige, classement général
+  if (others.size) {
+    const who = otherProfiles(groupJid)
+    for (const n of others.keys()) if (!by.has(n)) by.set(n, [])
+    for (const [n, h] of by) if (!h.length) h.identity = who.get(n)
+  }
+  const all = new Map([...by].map(([num, h]) => [num, { num, ...aggregate(h, now), ...(h.length ? {} : { name: h.identity?.name || null, jid: h.identity?.jid || null }), xpOther: others.get(num) || 0, prestige: prest.get(num)?.n || 0, xpBase: prest.get(num)?.base || 0, champSeasons: champs.get(num) || 0, seasonTitles: crowns.get(num) || 0, defisDone: defis.get(num) || 0 }]))
   const ranked = [...all.values()].sort(byRank)
   ranked.forEach((s, i) => {
     s.rank = i + 1

@@ -242,6 +242,7 @@ entière de plusieurs minutes s'exécute en quelques secondes, sans réseau. `te
 
 ## Historique
 
+- **v4.2.0** : Loup-Garou **tout en image** (cartes de Wolf portées sur Telegram, texte en secours) ; **joueurs joignables** vérifiés dès l'inscription ; **lanceur `/jeux` à boutons** ; **prestige et classement généraux communs** à tous les jeux. Aucune migration.
 - **v4.1.0** : cartes de rôle **en image** en privé (les deux jeux) ; Loup-Garou : **surnoms**, **titres**, bête noire/cible, **revanche** (`/loup revanche`), **paris des spectateurs** (`/loup parier @x`, `/loup voyants`). Migration 11 de la base (automatique).
 - **v4.0.0 — Loup-Garou** : portage de Wolf sur le socle. Rôles et actions de nuit **par boutons en privé**, vote du jour **par @mention** (ou `/loup vote 3`), maire, chasseur public, nécromancien et mentaliste, groupe fermé la nuit et messages des morts supprimés (bot admin), **Meute** et **Morts** = groupes créés à la main, reliés avec `/loup meute <id>` / `/loup morts <id>`, reprise après redémarrage. **XP globale** : un seul niveau pour tous les jeux, `/general` (classement tous jeux), `/loup top`, `/loup stats`. Non repris de Wolf : cartes d’annonce en images, versus, records, rivalités mises en scène.
 - **v3.2.0 — socle « jeux »** : registre des jeux, `/jeux`, une partie à la fois par groupe, raccourcis qui visent la partie en cours ; L'Imposteur est branché dessus, Loup-Garou annoncé « bientôt ».

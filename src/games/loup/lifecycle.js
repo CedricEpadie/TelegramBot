@@ -1,13 +1,14 @@
 // 🏁 Fin de partie : victoire, statistiques, annulation
 import { P } from './config.js'
-import { say, lockGroup } from './io.js'
+import { say, sendImage, lockGroup } from './io.js'
+import { recapCard, podiumCard } from './cards/endCards.js'
 import { tag } from '../../core/utils.js'
 import { alive, jidsOf, listOf, living } from './players.js'
 import { stopTimers } from './timers.js'
 import { dropGame } from './state.js'
 import { ROLES, didWin } from './roles.js'
 import { endWolfGroup, endDeadGroup } from './sideGroups.js'
-import { recordGame } from './stats.js'
+import { recordGame, topOf } from './stats.js'
 import { clearSave } from './saves.js'
 import { tell } from './narrator.js'
 import { refreshStyles } from './insights.js'
@@ -41,17 +42,21 @@ export const finish = async (g, winner) => {
   const winners = g.players.filter((p) => didWin(p.role, winner))
   const title = tell(winner === 'village' ? 'winVillage' : winner === 'loups' ? 'winWolves' : 'winDraw')
   const recap = g.players.map((p) => `${ROLES[p.role].emoji} ${tag(p.jid)} — ${ROLES[p.role].label}${p.alive ? '' : ' 💀'}${p.wasMayor ? ' 👑' : ''}`).join('\n')
-  await say(
-    g.key,
-    `🏁 *FIN DE PARTIE*\n\n${title}\n\n${winners.length ? `🏆 Vainqueur(s) : ${listOf(winners)}` : '💀 Aucun vainqueur'}\n\n🎭 *Les rôles*\n${recap}\n\n` +
-      `🏆 *${P}top* : classement • 📈 *${P}stats* : ton profil • Rejouer : *${P}loup*`,
-    jidsOf(g.players)
-  )
+  const head = `🏁 *FIN DE PARTIE*\n\n${title}\n\n${winners.length ? `🏆 Vainqueur(s) : ${listOf(winners)}` : '💀 Aucun vainqueur'}`
+  const foot = `🏆 *${P}top* : classement • 📈 *${P}stats* : ton profil • Rejouer : *${P}loup*`
+  await sendImage(g.key, () => recapCard(g, winner), { caption: `${head}\n\n${foot}`, fallback: `${head}\n\n🎭 *Les rôles*\n${recap}\n\n${foot}`, mentions: jidsOf(g.players) })
+  // podium du groupe après la partie (les vainqueurs du jour sont mis en avant)
+  try {
+    const entries = topOf(g.key, { limit: 10 })
+    if (entries.length) await sendImage(g.key, () => podiumCard({ entries, gained: new Set(winners.map((p) => p.jid)), title: 'CLASSEMENT DU GROUPE' }), { caption: '🏆 *Classement du groupe*', fallback: '' }).catch(() => {})
+  } catch (e) {
+    console.warn('[loup] podium non envoyé :', e.message)
+  }
 
   // Progression : seuls ceux qui passent un niveau sont mentionnés
   const ups = progress.filter((x) => x.level > x.levelBefore)
   if (ups.length) {
-    await say(g.key, ups.map((x) => `⬆️ ${tag(x.p.jid)} passe *niveau ${x.level}* (+${x.gain} XP)`).join('\n'), ups.map((x) => x.p.jid))
+    await say(g.key, ups.map((x) => `⬆️ ${tag(x.p.jid)} passe *niveau ${x.level}* (+${x.gain} XP)${x.level === 20 ? ` — ⭐ Prestige possible : *${P}prestige*` : ''}`).join('\n'), ups.map((x) => x.p.jid))
   }
 
   // Surnoms : nouveaux surnoms et changements de style, avec la raison chiffrée (au plus 4 lignes). Protégé : jamais bloquant.

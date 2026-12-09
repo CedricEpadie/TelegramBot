@@ -23,7 +23,11 @@ import { RULES, ROLES_TEXT, HELP } from './texts.js'
 import { botRights, isChatAdmin, memberStatus } from './io.js'
 import { resendWolfLink, resendDeadLink } from './sideGroups.js'
 import { linkedGroup, setLink, clearLink, sideGroupOf } from './links.js'
-import { topOf, statsOf, profiles } from './stats.js'
+import { topOf, statsOf, profiles, recentRolesOf, nameOf } from './stats.js'
+import { sendImage } from './io.js'
+import { rulesCard, rolesCard, compositionCard } from './cards/infoCards.js'
+import { podiumCard } from './cards/endCards.js'
+import { statsCard } from './cards/statsCard.js'
 import { lastRosterOf, voyantsTop } from './social.js'
 import { styleInfoOf, titleStats, rivalsOf } from './insights.js'
 import { titleProgress } from './titles.js'
@@ -275,7 +279,9 @@ const top = {
     const label = `${week ? 'de la semaine' : 'depuis le début'}${camp ? ` — ${camp === 'loup' ? 'loups' : 'villageois'}` : ''}`
     if (!rows.length) return say(chat, `Aucune partie de Loup-Garou terminée ${week ? 'cette semaine' : 'pour l’instant'}. Lancez-en une avec *${P}loup* ! 🐺`)
     const lines = rows.map((e, i) => `${MEDALS[i] || '▫️'} ${named(e)} — ${e.wins} victoire(s) / ${e.played} partie(s)`)
-    return say(chat, `🏆 *Classement du Loup-Garou* (${label})\n\n${lines.join('\n')}\n\n📈 *${P}loup stats* : ton profil • *${P}general* : classement tous jeux\n🔎 *${P}loup top semaine* • *top loup* • *top villageois*`)
+    const foot = `📈 *${P}loup stats* : ton profil • *${P}general* : classement tous jeux\n🔎 *${P}loup top semaine* • *top loup* • *top villageois*`
+    const title = camp === 'loup' ? 'MEILLEURS LOUPS' : camp === 'village' ? 'MEILLEURS VILLAGEOIS' : week ? 'CLASSEMENT DE LA SEMAINE' : 'CLASSEMENT GLOBAL'
+    return sendImage(chat, () => podiumCard({ entries: rows, title, subtitle: week ? 'De la semaine' : 'Depuis le début' }), { caption: `🏆 *Classement du Loup-Garou* (${label})\n\n${foot}`, fallback: `🏆 *Classement du Loup-Garou* (${label})\n\n${lines.join('\n')}\n\n${foot}` })
   },
 }
 
@@ -308,6 +314,18 @@ const stats = {
     const lv = levelOf({ ...base, xpOther: profiles(chat).get(n)?.xp || 0 })
     const rate = Math.round((s.wins / s.played) * 100)
     const roles = Object.entries(s.roles).sort((a, b) => b[1] - a[1]).map(([r, k]) => `${ROLES[r]?.emoji || '❔'} ×${k}`).join('  ')
+    const si = styleInfoOf(chat, n)
+    const ranking = topOf(chat, { limit: 1000 })
+    const idx = ranking.findIndex((e) => e.num === n)
+    const entry = { ...s, name: (who === me.jid ? me.name : '') || nameOf(chat, n), jid: who }
+    const identity = { style: si.style ? { emoji: si.style.emoji, label: si.style.label, reason: si.reason } : null, pending: si.style ? null : { games: si.games, need: si.need }, titles: titleProgress(titleStats(chat, n)) }
+    const level = { ...lv, into: lv.xp - lv.floor, need: lv.next - lv.floor }
+    const sent = await sendImage(chat, () => statsCard({ entry, rank: idx >= 0 ? { rank: idx + 1, total: ranking.length } : null, recent: recentRolesOf(chat, n), level, prestige: base.prestige || 0, identity }), {
+      caption: `📈 *Loup-Garou — ${tag(who)}*`,
+      fallback: '',
+      mentions: [who],
+    })
+    if (sent) return sent
     return say(
       chat,
       `📈 *Loup-Garou — ${tag(who)}*\n\n⭐ Niveau *${lv.level}* ${lv.name} ${stars(base.prestige)} — ${lv.xp} XP (tous jeux confondus, ${s.xp} XP au Loup-Garou)\n` +
@@ -350,12 +368,21 @@ const voyants = {
     const rows = voyantsTop(chat, week ? weekWindow().since : 0)
     if (!rows.length) return say(chat, `🔮 Aucun pari ${week ? 'cette semaine' : 'pour l’instant'}. Spectateurs, pendant une partie : *${P}loup parier @joueur* pour désigner un loup !`)
     const lines = rows.map((e, i) => `${MEDALS[i] || '▫️'} ${named(e)} — ${e.wins} bon${e.wins > 1 ? 's' : ''} pari${e.wins > 1 ? 's' : ''} / ${e.played} (${Math.round((100 * e.wins) / e.played)} %)`)
-    return say(chat, `🔮 *Classement des voyants* (${week ? 'de la semaine' : 'depuis le début'}) — bons paris\n\n${lines.join('\n')}`)
+    return sendImage(chat, () => podiumCard({ entries: rows, title: week ? 'VOYANTS DE LA SEMAINE' : 'MEILLEURS VOYANTS', subtitle: 'Les spectateurs qui flairent les loups', unit: { one: 'bon pari', many: 'bons paris', played: 'paris' } }), {
+      caption: `🔮 *Classement des voyants* (${week ? 'de la semaine' : 'depuis le début'})`,
+      fallback: `🔮 *Classement des voyants* (${week ? 'de la semaine' : 'depuis le début'}) — bons paris\n\n${lines.join('\n')}`,
+    })
   },
 }
 
-const roles = { name: 'roles', run: ({ chat }) => say(chat, ROLES_TEXT()) }
-const rules = { name: 'regles', aliases: ['regle', 'rules'], run: ({ chat }) => say(chat, RULES()) }
+const roles = {
+  name: 'roles',
+  async run({ chat }) {
+    await sendImage(chat, rolesCard, { caption: '🎭 *Les rôles du Loup-Garou*', fallback: ROLES_TEXT() })
+    await sendImage(chat, () => compositionCard(), { caption: '📊 *Composition selon le nombre de joueurs*', fallback: '' })
+  },
+}
+const rules = { name: 'regles', aliases: ['regle', 'rules'], run: ({ chat }) => sendImage(chat, rulesCard, { caption: '📖 *Règles du Loup-Garou*', fallback: RULES() }) }
 const help = { name: 'aide', aliases: ['help'], groupOnly: false, run: ({ chat }) => say(chat, HELP()) }
 
 // ───────── Groupes annexes : « /loup meute <id du groupe de jeu> » tapé DANS le groupe annexe ─────────

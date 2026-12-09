@@ -4,7 +4,7 @@ import { games } from './state.js'
 import { isVotePhase } from './mayor.js'
 import { registerVote } from './day.js'
 import { handleHunterReply, silenceDead } from './deaths.js'
-import { pickButtons, confirmPick } from './prompts.js'
+import { pickButtons, confirmPick, promptText } from './prompts.js'
 import { finishStep } from './timers.js'
 import { editMsg, sendPrivate } from './io.js'
 import { SELF_DESTRUCT } from './config.js'
@@ -83,7 +83,7 @@ export const onButton = async (chat, me, data) => {
       g.witch.death = false
       g.night.poisoned = target
       g.prompts.delete(p)
-      await editMsg(p.dm || p.jid, pr.msg, `${pr.text}\n\n✅ *Potion de mort utilisée sur ${plainName(target)}.*`, [], { buttons: [] })
+      await editMsg(p.dm || p.jid, pr.msg, `${promptText(pr)}\n\n✅ *Potion de mort utilisée sur ${plainName(target)}.*`, [], { buttons: [] })
       return { text: '✅ Potion de mort utilisée.', alert: false, after: () => finishStep(g) }
     }
     if (!pr.keep) g.prompts.delete(p)
@@ -94,7 +94,7 @@ export const onButton = async (chat, me, data) => {
   if (kind === 'w' && pr.kind === 'witch') {
     const done = async (label) => {
       g.prompts.delete(p)
-      await editMsg(p.dm || p.jid, pr.msg, `${pr.text}\n\n✅ *${label}*`, [], { buttons: [] })
+      await editMsg(p.dm || p.jid, pr.msg, `${promptText(pr)}\n\n✅ *${label}*`, [], { buttons: [] })
       return { text: `✅ ${label}`, alert: false, after: () => finishStep(g) }
     }
     if (arg === 'none') return done('Tu ne fais rien cette nuit.')
@@ -114,7 +114,7 @@ export const onButton = async (chat, me, data) => {
     }
     if (arg === 'back') {
       pr.stage = 'main'
-      await editMsg(p.dm || p.jid, pr.msg, pr.text, [], { buttons: pr.menu })
+      await editMsg(p.dm || p.jid, pr.msg, promptText(pr), [], { buttons: pr.menu })
       return { text: '', alert: false }
     }
   }

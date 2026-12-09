@@ -124,6 +124,9 @@ export const boot = async ({ env = {}, seed = 1 } = {}) => {
     baseline = sock.sent.length
   }
   const texts = () => sock.sent.slice(baseline).map((r) => r.content.text || r.content.caption || '')
+  // texte dessiné DANS les images (le faux sharp renvoie le SVG tel quel)
+  const inImages = () => sock.sent.slice(baseline).filter((r) => r.content.image).map((r) => String(r.content.image))
+  const hasInImage = (re) => inImages().some((t) => re.test(t))
   const has = (re) => texts().some((t) => re.test(t))
   const count = (re) => texts().filter((t) => re.test(t)).length
   const last = (re) => [...texts()].reverse().find((t) => re.test(t))
@@ -142,7 +145,7 @@ export const boot = async ({ env = {}, seed = 1 } = {}) => {
   // simule un plantage du processus : les minuteries disparaissent (la base, elle, survit)
   const crash = () => timers.clear()
 
-  return { sock, send, click, roleClick, vote, readRoles, advance, flush, texts, has, count, last, image, dmOf, waitFor, mark, crash }
+  return { sock, send, click, roleClick, vote, readRoles, advance, flush, texts, has, hasInImage, inImages, count, last, image, dmOf, waitFor, mark, crash }
 }
 
 // Ouvre une partie, fait rejoindre `n` joueurs, lance, et avance jusqu’au premier tour d’indices

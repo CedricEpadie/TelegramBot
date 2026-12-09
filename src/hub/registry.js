@@ -12,6 +12,7 @@
 //   shortcuts      Map « raccourci → commande » (« /go » : n'agit que sur le jeu en cours dans le groupe)
 //   open           commande lancée par « /imposteur » seul (ou suivi d'un nom de mode)
 //   isOpenWord(w)  vrai si « /imposteur <w> » ouvre aussi une partie (ex. un nom de mode)
+//   roster(chat)   facultatif : joueurs inscrits de la partie du groupe (pour vérifier qu'ils ont démarré le bot)
 //   onStart(chat, me)  facultatif : « /start » en privé ; retourne vrai si le jeu a répondu (ex. renvoi du rôle)
 //   menu           { commande: description } ajoutées au menu des commandes de Telegram
 //   profiles(chat) facultatif : Map numéro → { xp, jid, name }, l'XP gagnée dans ce jeu (un seul niveau pour tous les jeux)

@@ -1,6 +1,7 @@
 // Passerelle du Loup-Garou vers Telegram : messages dans le groupe, messages privés, droits d'administrateur du bot.
 import { say as tgSay, editMsg, deleteMsg } from '../../telegram/messenger.js'
-import { sendCard } from '../../render/svg.js'
+import { sendCard, canRender } from '../../render/svg.js'
+import { sayImage } from '../../telegram/messenger.js'
 import { getTransport } from '../../telegram/transport-ref.js'
 import { num } from '../../core/utils.js'
 import { DEAD_SILENCE, LOCK_NIGHT, SELF_DESTRUCT } from './config.js'
@@ -18,6 +19,24 @@ export const sendPrivate = async (p, text, { buttons, destruct = 0 } = {}) => {
 }
 // Carte en image en message privé (texte en repli) ; effacée après `destruct` secondes
 export const sendPrivateCard = (p, { svg, caption, fallback = caption, destruct = 0 }) => sendCard(p.dm || p.jid, { svg, caption, fallback, destruct })
+
+// Carte en image DÉJÀ rendue par cards/*.js (promesse d'un JPEG), avec boutons éventuels sous l'image ; repli : `fallback` en texte
+// (mêmes boutons). Retourne le message envoyé, ou null si rien n'a pu partir. Sert aussi bien dans le groupe qu'en privé.
+export const sendImage = async (chat, make, { caption = '', fallback = caption, buttons, destruct = 0, mentions = [] } = {}) => {
+  let sent = null
+  if (canRender()) {
+    try {
+      const image = await (typeof make === 'function' ? make() : make)
+      sent = await sayImage(chat, image, caption, mentions, buttons ? { buttons } : {})
+    } catch (e) {
+      if (!e.degraded) console.warn('[loup] carte en image impossible, repli en texte :', e.message)
+    }
+  }
+  if (!sent && fallback) sent = await tgSay(chat, fallback, mentions, buttons ? { buttons } : {})
+  if (sent && destruct > 0) setTimeout(() => deleteMsg(chat, sent).catch(() => {}), destruct * 1000).unref?.()
+  return sent
+}
+export const sendPrivateImage = (p, make, opts) => sendImage(p.dm || p.jid, make, opts)
 export const tellPrivate = (p, text) => sendPrivate(p, text, { destruct: SELF_DESTRUCT })
 
 // ───────── Droits du bot dans un groupe ─────────

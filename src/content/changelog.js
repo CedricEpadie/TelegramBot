@@ -2,6 +2,15 @@
 // À chaque version qui change le jeu : ajouter une entrée en tête (3 ou 4 lignes courtes, côté joueurs).
 export const CHANGELOG = [
   {
+    version: '4.2.0',
+    items: [
+      '🖼️ Loup-Garou : tout est de nouveau en image (règles, rôles, composition, cartes de nuit, récap de fin, classements, stats).',
+      '📲 Dès qu’on rejoint une partie, le groupe sait qui n’a pas encore appuyé sur « Démarrer » (bouton pour le faire).',
+      '🎮 /jeux affiche un bouton par jeu : un appui ouvre la partie.',
+      '⭐ Niveau, prestige et classement général communs : le Loup-Garou seul suffit pour passer prestige (/prestige).',
+    ],
+  },
+  {
     version: '4.1.0',
     items: [
       '🪪 Les cartes de rôle arrivent en image dans ta conversation privée avec le bot (L’Imposteur comme Loup-Garou) ; texte en secours si l’image est impossible.',

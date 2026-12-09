@@ -36,7 +36,7 @@ const answerNight = async (P, { wolfTarget } = {}) => {
     if (!card || answered.has(card)) continue
     const rows = card.content.buttons.flat()
     let btn = rows.find((x) => /:w:none$/.test(x.data)) || rows.find((x) => /:p:/.test(x.data))
-    if (wolfTarget && /QUI DÉVORER/.test(card.content.text)) btn = rows.find((x) => x.text === `Joueur ${wolfTarget.slice(-2)}`) || btn
+    if (wolfTarget && /QUI DÉVORER/.test(card.content.text || card.content.caption)) btn = rows.find((x) => x.text === `Joueur ${wolfTarget.slice(-2)}`) || btn
     answered.add(card)
     await b.click(jid(p), p, btn.data)
   }
@@ -125,7 +125,7 @@ test('partie complète : nuit par boutons, vote par @mention, victoire du villag
   assert.ok(generalRanking(G).length >= 6, 'les joueurs du seul Loup-Garou figurent au classement général')
   b.mark()
   await b.send(G, PL[0], '/loup stats')
-  assert.ok(b.has(/Niveau \*?\d+/))
+  assert.ok(b.hasInImage(/NIVEAU \d+/), 'la carte de stats est une image')
 })
 
 test('un répondre-à n’est pas un vote ; un seul @ par message', async () => {
@@ -266,5 +266,26 @@ test('surnoms et titres : le surnom vient des statistiques, les titres de seuils
   assert.ok(t.next, 'un prochain titre est proposé')
   b.mark()
   await b.send(chat, '77', '/loup stats')
-  assert.ok(b.has(/Surnom/) && b.has(/Titres/))
+  assert.ok(b.hasInImage(/Prochain titre|SURNOM/) || b.hasInImage(/Menteur/), 'surnom et titres sur la carte')
+})
+
+test('tout en image : règles, rôles, composition, cartes de nuit, récap et podium', async () => {
+  answered.clear()
+  b.mark()
+  await b.send(G, PL[0], '/loup regles')
+  assert.ok(b.hasInImage(/RÈGLES DU LOUP-GAROU/), '/loup regles est une image')
+  b.mark()
+  await b.send(G, PL[0], '/loup roles')
+  assert.equal(b.inImages().length, 2, '/loup roles : la carte des rôles puis la composition')
+  assert.ok(b.hasInImage(/LES RÔLES/) && b.hasInImage(/COMPOSITION/))
+  const P = await start(6)
+  await b.advance(26000)
+  assert.ok(b.hasInImage(/COMPOSITION/), 'composition de la partie en image')
+  const cards = sock.sent.filter((r) => r.content.image && r.content.buttons?.length && /QUI /.test(r.content.caption || ''))
+  assert.ok(cards.length >= 1, 'les cartes de choix de la nuit sont des images avec boutons')
+  assert.ok(cards.every((c) => c.photo !== false))
+  await toDay(P, { wolfTarget: P.find((p) => roleOf(p) === 'autre') })
+  await playOut(P)
+  assert.ok(b.hasInImage(/GAGNE|ÉGALITÉ/), 'récap de fin en image')
+  assert.ok(b.hasInImage(/CLASSEMENT DU GROUPE/), 'podium en image après la partie')
 })

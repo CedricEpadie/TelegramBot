@@ -24,10 +24,13 @@ src/
 3. Respecter les règles : une partie par groupe (`getGame`), reprise après redémarrage (états sauvegardés par `storage/games.js`), envois via `telegram/messenger.js` (cadence et limites Telegram gérées pour tous).
 4. Tester le contrat comme dans `test/hub.test.mjs` (un faux jeu y sert d'exemple).
 
-## Profil des joueurs (prévu)
-Un **niveau / XP / prestige global** par joueur, alimenté par tous les jeux, et des **statistiques et classements par jeu**. Chaque jeu garde ses statistiques ; l'XP des jeux autres que L'Imposteur est exposée par `profiles(chat)` (registre) et s'ajoute au niveau via `xpOther` (`groupStats` → `levelOf`). `/general` : classement tous jeux. Limite : un joueur qui n'a joué qu'au Loup-Garou n'a pas encore de prestige (il se débloque dès sa première partie d'Imposteur). Hooks de jeu : `prefix`/`onButton`, `onText`, `onPrivateText`, `playsIn`, `ignoresChat`, `resume`, `profiles` (voir `src/hub/registry.js`).
+## Profil des joueurs (réalisé)
+Un **niveau / XP / prestige global** par joueur, alimenté par tous les jeux, et des **statistiques et classements par jeu**. Chaque jeu garde ses statistiques ; l'XP des jeux autres que L'Imposteur est exposée par `profiles(chat)` (registre) et s'ajoute au niveau via `xpOther` (`groupStats` → `levelOf`). `/general` : classement tous jeux. `groupStats` crée aussi un profil (sans historique d'Imposteur) pour tout joueur présent dans `profiles(chat)` d'un autre jeu : le prestige (`/prestige`, commande du socle), le classement général et le titre « Légende » valent donc pour les joueurs d'un seul jeu. Hooks de jeu : `roster(chat)` (inscrits d'une salle d'attente : `src/hub/reach.js` vérifie qu'ils ont démarré le bot et prévient le groupe), le lanceur `/jeux` (`src/hub/launcher.js`, boutons `j:<id>` → `open`), `prefix`/`onButton`, `onText`, `onPrivateText`, `playsIn`, `ignoresChat`, `resume`, `profiles` (voir `src/hub/registry.js`).
 
 ## Loup-Garou : choix d'adaptation à Telegram (réalisé en v4.0.0)
 - Un bot Telegram ne peut pas créer de groupe : la **Meute** (loups) et le **groupe des Morts** (nécromancien) sont deux **groupes créés à la main**, où le bot est administrateur, et dont les joueurs sont invités par lien à chaque partie.
 - **Actions de nuit** (garde, voyante, loups, sorcière) : **boutons dans la conversation privée** avec le bot.
 - Le bot doit être **administrateur** du groupe de jeu pour fermer le groupe la nuit (permissions) et supprimer les messages des morts.
+
+## Images du Loup-Garou (v4.2.0)
+`src/games/loup/cards/` : cartes SVG portées de WhatsApp (règles, rôles, composition, rôle, listes de choix, récap, podium, stats), rendues par `svgToJpeg` (`src/render/svg.js`). `assets/` : images des rôles et polices d'emoji. Envoi : `sendImage` / `sendPrivateImage` (`games/loup/io.js`) — image + légende courte, boutons sous l'image, **texte de secours** si le rendu est impossible. Une carte image se modifie par sa légende (`captionEdit` dans le transport).

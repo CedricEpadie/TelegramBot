@@ -6,6 +6,7 @@ import { senderOf, chatJid, isGroupType, userJid } from './identity.js'
 import { learn, idOfUsername } from './names.js'
 import { handleCommand } from '../commands/router.js'
 import { activeGameOf, gameByButton, listGames } from '../hub/registry.js'
+import { LAUNCH_PREFIX, onLaunchButton } from '../hub/launcher.js'
 import { isGroupAllowed } from '../core/allowed.js'
 import { markChat } from '../storage/settings.js'
 
@@ -85,6 +86,10 @@ export const onCallback = async (q) => {
     const isGroup = isGroupType(q.message.chat)
     if (isGroup && !isGroupAllowed(chat)) return answer()
     const data = String(q.data || '')
+    if (data.startsWith(LAUNCH_PREFIX)) {
+      const r = await onLaunchButton(chat, me, data, isGroup)
+      return answer(r?.text, r?.alert ?? false)
+    }
     const def = gameByButton(data)
     if (!def?.onButton) return answer()
     const r = await def.onButton(chat, me, data, isGroup)

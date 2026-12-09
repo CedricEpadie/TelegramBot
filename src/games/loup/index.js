@@ -24,6 +24,7 @@ export default registerGame({
   available: true,
   players: { min: MIN_PLAYERS, max: MAX_PLAYERS },
   getGame: (chat) => games.get(chat),
+  roster: (chat) => games.get(chat)?.players || [],
   subcommands: bySubcommand,
   shortcuts: byShortcut,
   open: openCommand,

@@ -3,6 +3,9 @@ import { config } from '../config.js'
 import { say } from '../telegram/messenger.js'
 import { num } from '../core/utils.js'
 import { listGames, activeGameOf, otherProfiles } from './registry.js'
+import { markReached } from './reach.js'
+import { launcherButtons } from './launcher.js'
+import prestigeCommand from '../commands/prestige.js'
 import { groupStats } from '../storage/scores.js'
 import { levelOf, totalXp, stars } from '../game/levels.js'
 
@@ -17,7 +20,7 @@ export const jeuxText = (chat) => {
   )
   return (
     `🎲 *Les jeux du bot*\n\n${lines.join('\n\n')}\n\n` +
-    (active ? `📍 Ici : *${active.name}* est en cours.\n` : `📍 Aucune partie en cours dans ce groupe : choisis un jeu ci-dessus.\n`) +
+    (active ? `📍 Ici : *${active.name}* est en cours.\n` : `📍 Aucune partie en cours dans ce groupe : appuie sur un bouton ci-dessous pour en ouvrir une.\n`) +
     `ℹ️ Une seule partie à la fois par groupe. Les raccourcis (*${P}join*, *${P}go*, *${P}stop*, *${P}top*…) visent la partie en cours, ou le dernier jeu joué.`
   )
 }
@@ -31,7 +34,7 @@ export const generalRanking = (chat, limit = 10) => {
 }
 
 export const HUB_COMMANDS = {
-  jeux: { aliases: ['games'], groupOnly: false, run: ({ chat }) => say(chat, jeuxText(chat)) },
+  jeux: { aliases: ['games'], groupOnly: false, run: ({ chat, isGroup }) => say(chat, jeuxText(chat), [], { buttons: isGroup ? launcherButtons(chat) : undefined }) },
   general: {
     aliases: ['général'],
     groupOnly: true,
@@ -43,6 +46,12 @@ export const HUB_COMMANDS = {
       return say(chat, `🏆 *Classement général* (tous les jeux)\n\n${rows.map((r, i) => `${medals[i] || '▫️'} ${(r.name || '').trim() || `Joueur ${r.num.slice(-4)}`} ${stars(r.prestige)} — niveau ${r.level}, ${r.xp} XP`).join('\n')}\n\n📈 Chaque partie de n’importe quel jeu rapporte de l’XP : un seul niveau pour tous les jeux.`)
     },
   },
+  // Prestige commun à tous les jeux : l'XP de chaque jeu compte pour le même niveau
+  prestige: {
+    aliases: ['prestiges'],
+    groupOnly: false,
+    run: (ctx) => (ctx.isGroup ? prestigeCommand.run(ctx) : say(ctx.chat, `⭐ Le prestige se demande dans un groupe : tape *${P}prestige* là où tu joues.`)),
+  },
   id: {
     groupOnly: false,
     run: ({ chat, isGroup, me }) =>
@@ -53,6 +62,7 @@ export const HUB_COMMANDS = {
     groupOnly: false,
     async run(ctx) {
       if (ctx.isGroup) return
+      await markReached(ctx.me).catch(() => {})
       let answered = false
       for (const d of listGames()) if (d.available && (await d.onStart?.(ctx.chat, ctx.me))) answered = true
       if (answered) return

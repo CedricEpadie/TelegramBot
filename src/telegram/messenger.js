@@ -29,10 +29,19 @@ export const say = async (chat, text, mentions = [], opts = {}) => {
   }
 }
 
+// Cette personne peut-elle recevoir un message privé ? (a-t-elle appuyé sur « Démarrer » ?) Sans moyen de le savoir : oui.
+export const canReach = async (chat) => {
+  if (isGroupChat(chat)) return true
+  if (noDm.has(chat)) return false
+  const ok = (await getTransport().admin?.canDm?.(chat)) ?? true
+  if (!ok) noDm.add(chat)
+  return ok
+}
+
 // Envoie une image avec légende ; retourne null en cas d’échec (l’appelant peut alors envoyer un texte)
-export const sayImage = async (chat, image, caption, mentions = []) => {
+export const sayImage = async (chat, image, caption, mentions = [], opts = {}) => {
   try {
-    return await paced(chat, () => getTransport().sendMessage(chat, { image, mimetype: 'image/jpeg', caption, mentions }))
+    return await paced(chat, () => getTransport().sendMessage(chat, { image, mimetype: 'image/jpeg', caption, mentions, ...(opts.buttons ? { buttons: opts.buttons } : {}) }))
   } catch (e) {
     return fail(chat, 'envoi de l’image impossible', e)
   }
@@ -55,7 +64,7 @@ export const notifyAdmins = async (text) => {
 export const editMsg = async (chat, sent, text, mentions = [], opts = {}) => {
   if (!sent?.key) return
   try {
-    await paced(chat, () => getTransport().sendMessage(chat, { text, edit: sent.key, mentions, ...(opts.buttons ? { buttons: opts.buttons } : {}) }))
+    await paced(chat, () => getTransport().sendMessage(chat, { text, edit: sent.key, mentions, ...(sent.photo ? { captionEdit: true } : {}), ...(opts.buttons ? { buttons: opts.buttons } : {}) }))
   } catch {
     /* l’édition est un plus : on ignore les erreurs */
   }

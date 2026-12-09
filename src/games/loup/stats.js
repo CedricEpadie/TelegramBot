@@ -64,6 +64,10 @@ export const topOf = (chat, { since = 0, camp = null, limit = 10 } = {}) => {
   return rows
 }
 
+// Derniers rôles reçus (le plus récent d'abord) et dernier nom connu : pour la carte de stats
+export const recentRolesOf = (chat, num, limit = 6) => getDb().prepare('SELECT role FROM loup_results WHERE group_jid = ? AND num = ? ORDER BY id DESC LIMIT ?').all(chat, num, limit).map((r) => r.role)
+export const nameOf = (chat, num) => getDb().prepare("SELECT name FROM loup_results WHERE group_jid = ? AND num = ? AND name != '' ORDER BY id DESC LIMIT 1").get(chat, num)?.name || ''
+
 // Statistiques d'un joueur (ou null s'il n'a jamais terminé de partie ici)
 export const statsOf = (chat, num) => {
   const d = getDb()

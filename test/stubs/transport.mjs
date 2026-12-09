@@ -25,6 +25,9 @@ export const createTransport = () => {
     statuses: new Map(), // « jid|utilisateur » → statut (administrator…)
     permissions: { can_send_messages: true, can_send_photos: true, can_send_polls: false },
     admin: {
+      async canDm(jid) {
+        return !sock.failFor.has(jid)
+      },
       async getPermissions() {
         return { ...sock.permissions }
       },

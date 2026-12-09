@@ -1,6 +1,7 @@
 // 💀 Morts : annonce, tir du chasseur, silence des morts
 import { P, REVEAL_ROLES, DEAD_SILENCE, HUNTER_SECONDS } from './config.js'
-import { say, deleteUserMessage } from './io.js'
+import { say, sendImage, deleteUserMessage } from './io.js'
+import { listCard } from './cards/render.js'
 import { escRe, norm, num, sleep, tag } from '../../core/utils.js'
 import { onCooldown } from '../../core/cooldown.js'
 import { alive, jidsOf, living } from './players.js'
@@ -50,13 +51,12 @@ const hunterShot = async (g, h) => {
   if (!targets.length || !alive(g)) return
   g.phase = 'hunter'
   g.hunterPick = { hunter: h, targets, chosen: null }
-  await say(
-    g.key,
-    `${tell('hunterStart', { player: tag(h.jid), s: HUNTER_SECONDS })}\n\n` +
-      `🎯 ${tag(h.jid)}, désigne ta cible *ici, dans le groupe* : réponds par son *numéro* (ou mentionne-la avec @). Tout le monde verra ton choix.\n\n` +
-      targets.map((p, i) => `${i + 1}. ${tag(p.jid)}`).join('\n'),
-    [h.jid, ...jidsOf(targets)]
-  )
+  const intro = `${tell('hunterStart', { player: tag(h.jid), s: HUNTER_SECONDS })}\n\n🎯 ${tag(h.jid)}, désigne ta cible *ici, dans le groupe* : réponds par son *numéro* (ou mentionne-la avec @). Tout le monde verra ton choix.`
+  await sendImage(g.key, () => listCard({ role: 'chasseur', title: 'TIRE !', subtitle: `Dernière balle • ${HUNTER_SECONDS} s`, items: targets, notes: ['Réponds par un numéro', 'ou mentionne ta cible.'] }), {
+    caption: intro,
+    fallback: `${intro}\n\n${targets.map((p, i) => `${i + 1}. ${tag(p.jid)}`).join('\n')}`,
+    mentions: [h.jid, ...jidsOf(targets)],
+  })
   await waitStep(g, HUNTER_SECONDS, { marks: [10], tick: () => say(g.key, `⏳ ${tag(h.jid)} : plus que 10 secondes pour tirer !`, [h.jid]) })
   const chosen = g.hunterPick?.chosen || null
   g.hunterPick = null

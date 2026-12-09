@@ -8,7 +8,7 @@ import { toHtml, toPlain, chunkText, MAX_CAPTION_LEN } from './format.js'
 
 const chatId = (jid) => Number(num(jid))
 const markup = (buttons) =>
-  buttons === undefined ? undefined : { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) }
+  buttons === undefined ? undefined : { inline_keyboard: buttons.map((row) => row.map((b) => (b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }))) }
 
 // Erreurs que l'on s'attend à voir et qui ne sont pas des pannes
 const NOT_MODIFIED = /message is not modified/i
@@ -46,7 +46,11 @@ export const createTransport = (bot) => {
     if (content.edit) {
       try {
         await withFallback(
-          (text, extra) => api.editMessageText(id, Number(content.edit.id), text, { ...extra, link_preview_options: { is_disabled: true }, ...(reply_markup ? { reply_markup } : {}) }),
+          // un message qui est une image se modifie par sa légende
+          (text, extra) =>
+            content.captionEdit
+              ? api.editMessageCaption(id, Number(content.edit.id), { ...extra, caption: text, ...(reply_markup ? { reply_markup } : {}) })
+              : api.editMessageText(id, Number(content.edit.id), text, { ...extra, link_preview_options: { is_disabled: true }, ...(reply_markup ? { reply_markup } : {}) }),
           content.text ?? content.caption ?? '',
           content.mentions || []
         )
@@ -67,7 +71,7 @@ export const createTransport = (bot) => {
       )
       // une légende de plus de 1024 caractères n'est pas acceptée : le texte complet suit l'image dans un second message
       if (tooLong) await sendMessage(jid, { text: caption, mentions: content.mentions })
-      return { key: key(jid, m), ...stamp(m) }
+      return { key: key(jid, m), ...stamp(m), photo: !tooLong }
     }
 
     const parts = chunkText(content.text ?? '')
@@ -87,6 +91,16 @@ export const createTransport = (bot) => {
   // Opérations sur un groupe (le bot doit en être administrateur) : fermeture, droits, expulsion, liens d'invitation
   const botId = () => bot.botInfo?.id
   const admin = {
+    // Cette personne a-t-elle démarré le bot ? (une action « écrit… » est refusée en 403 sinon ; rien n'est affiché si elle passe)
+    canDm: async (jid) => {
+      try {
+        await api.sendChatAction(chatId(jid), 'typing')
+        return true
+      } catch (e) {
+        if (e?.error_code === 403 || /can't initiate|blocked|deactivated|chat not found/i.test(String(e?.description || e?.message))) return false
+        return true // erreur passagère (réseau, 429) : on ne conclut rien
+      }
+    },
     getPermissions: async (jid) => (await api.getChat(chatId(jid))).permissions || {},
     setPermissions: (jid, permissions) => api.setChatPermissions(chatId(jid), permissions),
     // Droits du bot dans ce groupe : { admin, canDelete, canRestrict, canInvite } (null si on ne sait pas)

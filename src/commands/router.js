@@ -8,11 +8,18 @@ import { num, tag } from '../core/utils.js'
 import { hasId } from '../game/players.js'
 import { gameByWord, gameForShortcut, gameOfPlayer } from '../hub/registry.js'
 import { hubCommand } from '../hub/commands.js'
+import { checkLobbyReach } from '../hub/reach.js'
 import '../games/index.js' // enregistre les jeux
 
 const P = config.prefix
 
 export const handleCommand = async (chat, isGroup, me, text, mentioned = []) => {
+  const r = await route(chat, isGroup, me, text, mentioned)
+  if (isGroup) await checkLobbyReach(chat).catch((e) => console.warn('[bot] vérification des joueurs joignables :', e.message))
+  return r
+}
+
+const route = async (chat, isGroup, me, text, mentioned) => {
   const body = text.slice(P.length).trim()
   const [cmdRaw, ...args] = body.split(/\s+/)
   const cmd = (cmdRaw || '').toLowerCase()
