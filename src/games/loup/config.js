@@ -43,3 +43,11 @@ export const COMPOSITION_RANDOM = flag('COMPOSITION_RANDOM')
 
 // XP gagnée à chaque partie : participation + victoire (+ bonus loup) + survie + mandat de maire (s'ajoute à celle de L'Imposteur)
 export const XP = { game: 20, win: 25, wolfWin: 10, survive: 5, mayor: 5 }
+
+// Surnoms : calculés sur les STYLE_WINDOW_GAMES dernières parties d'un joueur, à partir de STYLE_MIN_GAMES parties
+export const STYLE_WINDOW_GAMES = posInt('STYLE_WINDOW_GAMES', 10, 3)
+export const STYLE_MIN_GAMES = posInt('STYLE_MIN_GAMES', 4, 2)
+
+// Revanche : relance avec les mêmes joueurs si la dernière partie date de moins de REVANCHE_MAX_MINUTES
+export const REVANCHE_MAX_MINUTES = posInt('REVANCHE_MAX_MINUTES', 120)
+export const REVANCHE_LOBBY_SECONDS = posInt('REVANCHE_LOBBY_SECONDS', 45, 5)

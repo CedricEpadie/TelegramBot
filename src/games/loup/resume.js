@@ -28,6 +28,13 @@ const restore = (s) => {
     locked: !!s.locked,
     perms: s.perms || null,
     avoidWolves: new Set(s.avoidWolves || []),
+    bets: s.bets || [],
+    betsOpen: !!s.betsOpen,
+    voteLog: (s.voteLog || []).flatMap((v) => {
+      const voter = byNum(v.voter)
+      const target = byNum(v.target)
+      return voter && target ? [{ night: v.night, voter, target }] : []
+    }),
     deadGroup: s.deadGroup && { jid: s.deadGroup.jid, added: new Set(s.deadGroup.added.map(byNum).filter(Boolean)), necroIn: false, deadNeeding: [] },
     wolfGroup: s.wolfGroup && { jid: s.wolfGroup.jid, present: s.wolfGroup.present, removed: new Set(s.wolfGroup.removed.map(byNum).filter(Boolean)), locked: false, perms: s.wolfGroup.perms || null },
   }

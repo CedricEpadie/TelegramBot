@@ -3,15 +3,14 @@ import { registerGame } from '../../hub/registry.js'
 import { config } from '../../config.js'
 import { escRe } from '../../core/utils.js'
 import { games } from './state.js'
-import { MIN_PLAYERS, MAX_PLAYERS, SELF_DESTRUCT } from './config.js'
+import { MIN_PLAYERS, MAX_PLAYERS } from './config.js'
 import { openCommand, bySubcommand, byShortcut, MENU } from './commands.js'
 import { onText, onPrivateText, onButton } from './handlers.js'
 import { sideGroupOf } from './links.js'
 import { profiles } from './stats.js'
 import { findPlayer } from './players.js'
 import { resumeGames } from './resume.js'
-import { roleCardText } from './flow.js'
-import { sendPrivate } from './io.js'
+import { sendRoleCard } from './flow.js'
 
 // Dans la Meute et les Morts, seules les commandes de liaison sont lues
 const LINK_CMD = new RegExp(`^${escRe(config.prefix)}(?:loup|loups)(?:@\\w+)?\\s+(?:meute|morts)\\b`, 'i')
@@ -33,7 +32,7 @@ export default registerGame({
     const g = [...games.values()].find((x) => x.players.some((p) => p.role) && findPlayer(x, me.ids))
     if (!g) return false
     const p = findPlayer(g, me.ids)
-    await sendPrivate(p, roleCardText(g, p), { destruct: SELF_DESTRUCT })
+    await sendRoleCard(g, p)
     return true
   },
   playsIn: (me) => [...games.values()].some((g) => g.players.some((p) => p.role) && findPlayer(g, me.ids)),

@@ -1,5 +1,6 @@
 // Passerelle du Loup-Garou vers Telegram : messages dans le groupe, messages privés, droits d'administrateur du bot.
 import { say as tgSay, editMsg, deleteMsg } from '../../telegram/messenger.js'
+import { sendCard } from '../../render/svg.js'
 import { getTransport } from '../../telegram/transport-ref.js'
 import { num } from '../../core/utils.js'
 import { DEAD_SILENCE, LOCK_NIGHT, SELF_DESTRUCT } from './config.js'
@@ -15,6 +16,8 @@ export const sendPrivate = async (p, text, { buttons, destruct = 0 } = {}) => {
   if (sent && destruct > 0) setTimeout(() => deleteMsg(chat, sent).catch(() => {}), destruct * 1000).unref?.()
   return sent
 }
+// Carte en image en message privé (texte en repli) ; effacée après `destruct` secondes
+export const sendPrivateCard = (p, { svg, caption, fallback = caption, destruct = 0 }) => sendCard(p.dm || p.jid, { svg, caption, fallback, destruct })
 export const tellPrivate = (p, text) => sendPrivate(p, text, { destruct: SELF_DESTRUCT })
 
 // ───────── Droits du bot dans un groupe ─────────

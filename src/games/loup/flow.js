@@ -1,6 +1,6 @@
 // ▶️ Déroulement d'une partie : lancement, distribution des rôles en privé, boucle nuit/jour
 import { MIN_PLAYERS, MAYOR, P, READ_SECONDS, SELF_DESTRUCT } from './config.js'
-import { say, sendPrivate, lockGroup } from './io.js'
+import { say, sendPrivateCard, lockGroup } from './io.js'
 import { sleep, tag } from '../../core/utils.js'
 import { alive, listOf, jidsOf } from './players.js'
 import { composition, compoText, ROLES } from './roles.js'
@@ -14,6 +14,8 @@ import { saveGame } from './saves.js'
 import { night } from './night.js'
 import { day } from './day.js'
 import { botLink } from '../../game/dm.js'
+import { roleCardSvg } from './roleCard.js'
+import { openBets } from './social.js'
 
 // Boucle de jeu. À chaque tour on sauvegarde la partie (reprise possible après un redémarrage) puis on joue
 // la nuit et le jour. resumeAt = 'day' : on reprend directement au jour en cours.
@@ -70,6 +72,9 @@ export const roleCardText = (g, p) => {
   )
 }
 
+// Envoie la carte de rôle (image, texte en légende) en privé ; retourne le message, ou null si le joueur est injoignable
+export const sendRoleCard = (g, p) => sendPrivateCard(p, { svg: () => roleCardSvg(g, p), caption: roleCardText(g, p), destruct: SELF_DESTRUCT })
+
 const distribute = async (g) => {
   g.phase = 'roles'
   const total = g.players.length
@@ -88,7 +93,7 @@ const distribute = async (g) => {
   const failed = []
   for (const p of g.players) {
     if (!alive(g)) return
-    const sent = await sendPrivate(p, roleCardText(g, p), { destruct: SELF_DESTRUCT })
+    const sent = await sendRoleCard(g, p)
     if (!sent) failed.push(p)
     await sleep(120)
   }
@@ -106,6 +111,8 @@ const distribute = async (g) => {
     g.key,
     `🎭 *Composition de la partie*\n${compoText(roles)}\n\n📖 Lisez bien votre rôle (renvoi : *${P}role*).\n` + (MAYOR ? '👑 Un maire sera élu au matin du jour 1.\n' : '') + `🌙 La première nuit tombe dans *${READ_SECONDS} s*…`
   )
+  await openBets(g) // paris des spectateurs, jusqu'à la fin du premier vote
+  if (!alive(g)) return
   await waitStep(g, READ_SECONDS, { marks: [10, 5], tick: (m) => say(g.key, `⏳ La nuit tombe dans *${m} s*…`) })
 }
 

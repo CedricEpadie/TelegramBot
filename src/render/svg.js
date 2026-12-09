@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { say, sayImage } from '../telegram/messenger.js'
+import { say, sayImage, deleteMsg } from '../telegram/messenger.js'
 import { config } from '../config.js'
 import { makeLimiter } from '../core/limiter.js'
 import * as health from './health.js'
@@ -61,6 +61,22 @@ export const svgToJpeg = async (svg) => {
     health.report(false, Date.now() - t0, { error: e.message })
     throw e
   }
+}
+
+// Envoie une carte en image dans une conversation (privée en général) ; repli en texte si l'image est impossible.
+// Retourne le message envoyé (pour l'effacer plus tard : `destruct` secondes), ou null si rien n'a pu partir (le joueur n'a pas démarré le bot).
+export const sendCard = async (chat, { svg, caption, fallback, destruct = 0 }) => {
+  let sent = null
+  if (canRender()) {
+    try {
+      sent = await sayImage(chat, await svgToJpeg(typeof svg === 'function' ? svg() : svg), caption)
+    } catch (e) {
+      if (!e.degraded) console.warn('[bot] carte en image impossible, repli en texte :', e.message)
+    }
+  }
+  if (!sent) sent = await say(chat, fallback ?? caption)
+  if (sent && destruct > 0) setTimeout(() => deleteMsg(chat, sent).catch(() => {}), destruct * 1000).unref?.()
+  return sent
 }
 
 // Envoie une image avec légende. Si l’image est impossible (sharp absent, erreur de rendu, envoi refusé),

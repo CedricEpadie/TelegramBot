@@ -1,6 +1,6 @@
 {
   "name": "jeux-bot",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Bot Telegram de jeux de groupe (L'Imposteur, bientôt Loup-Garou)",
   "type": "module",
   "main": "index.js",

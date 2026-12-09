@@ -11,9 +11,9 @@ const { profiles } = await import('../src/games/loup/stats.js')
 const { generalRanking } = await import('../src/hub/commands.js')
 const sock = b.sock
 
-const dmText = (p, re) => sock.sent.filter((r) => r.jid === jid(p) && re.test(r.content.text || ''))
+const dmText = (p, re) => sock.sent.filter((r) => r.jid === jid(p) && re.test(r.content.text || r.content.caption || ''))
 const roleOf = (p) => {
-  const t = dmText(p, /TON RÔLE/).at(-1)?.content.text || ''
+  const t = dmText(p, /TON RÔLE/).at(-1)?.content.caption || ''
   return /LOUP-GAROU/.test(t) ? 'loup' : /SORCIÈRE/.test(t) ? 'sorciere' : /CHASSEUR/.test(t) ? 'chasseur' : /VOYANTE/.test(t) ? 'voyante' : /GARDE/.test(t) ? 'garde' : 'autre'
 }
 
@@ -47,6 +47,21 @@ const toDay = async (P, opts) => {
   for (let i = 0; i < 120 && !b.has(/DÉBAT/); i++) {
     await answerNight(P, opts)
     await b.advance(3000)
+  }
+}
+
+// Joue la partie jusqu'au bout : à chaque étape, les joueurs en vie votent pour un loup vivant (les loups, pour un villageois)
+const playOut = async (P) => {
+  // élection du maire puis votes : tout le monde en vie désigne un loup vivant (les loups, un villageois)
+  for (let i = 0; i < 600 && !b.has(/FIN DE PARTIE/); i++) {
+    const g = games.get(G)
+    if (g && (g.phase === 'mayor' || g.phase === 'vote')) {
+      const alive = g.players.filter((p) => p.alive)
+      const w = alive.find((p) => p.role === 'loup') || alive[0]
+      for (const v of alive) if (!g.votes?.has(v)) await b.vote(G, v.num, v === w ? alive.find((x) => x !== w).num : w.num)
+    }
+    await answerNight(P)
+    await b.advance(5000)
   }
 }
 
@@ -97,17 +112,7 @@ test('partie complète : nuit par boutons, vote par @mention, victoire du villag
   // le groupe était fermé la nuit puis rouvert
   const perms = sock.ops.filter((o) => o[0] === 'setPermissions')
   assert.ok(perms.length >= 2 && perms[0][2].can_send_messages === false && perms.at(-1)[2].can_send_messages === true)
-  // élection du maire puis votes : tout le monde en vie désigne un loup vivant (les loups, un villageois)
-  for (let i = 0; i < 600 && !b.has(/FIN DE PARTIE/); i++) {
-    const g = games.get(G)
-    if (g && (g.phase === 'mayor' || g.phase === 'vote')) {
-      const alive = g.players.filter((p) => p.alive)
-      const w = alive.find((p) => p.role === 'loup') || alive[0]
-      for (const v of alive) if (!g.votes?.has(v)) await b.vote(G, v.num, v === w ? alive.find((x) => x !== w).num : w.num)
-    }
-    await answerNight(P)
-    await b.advance(5000)
-  }
+  await playOut(P)
   assert.ok(b.has(/FIN DE PARTIE/))
   assert.equal(games.size, 0)
   assert.ok(profiles(G).size >= 6, 'XP enregistrée pour tous les joueurs')
@@ -195,4 +200,71 @@ test('reprise après redémarrage : la partie sauvegardée repart', async () => 
   assert.ok(b.has(/Le bot a redémarré/))
   assert.equal(games.size, 1)
   await b.send(G, PL[0], '/stop')
+})
+
+test('revanche : mêmes joueurs, d’autres loups, réservée aux joueurs de la dernière partie', async () => {
+  answered.clear()
+  const P = await start(6)
+  await b.advance(26000)
+  const wolves = P.filter((p) => roleOf(p) === 'loup')
+  await toDay(P)
+  await playOut(P)
+  assert.ok(b.has(/FIN DE PARTIE/))
+  b.mark()
+  await b.send(G, PL[12], '/loup revanche')
+  assert.ok(b.has(/Seuls les joueurs de la dernière partie/))
+  b.mark()
+  await b.send(G, PL[1], '/loup revanche')
+  assert.ok(b.has(/REVANCHE/))
+  const g = games.get(G)
+  assert.equal(g.players.length, 6, 'tout le monde est réinscrit')
+  assert.equal(g.avoidWolves.size, wolves.length)
+  b.mark()
+  await b.send(G, PL[0], '/loup go') // seul le lanceur (PL[1]) peut lancer
+  assert.ok(b.has(/Seul le lanceur/))
+  await b.send(G, PL[1], '/stop')
+  assert.equal(games.size, 0)
+})
+
+test('paris des spectateurs : un seul pari, réservé aux non-joueurs, résultat annoncé et classement des voyants', async () => {
+  answered.clear()
+  const P = await start(6)
+  await b.advance(26000)
+  assert.ok(b.has(/pariez sur un loup/))
+  const spectator = PL[10]
+  b.mark()
+  await b.send(G, P[0], `/loup parier @${P[1]}`, [jid(P[1])])
+  assert.ok(b.has(/réservés aux spectateurs/))
+  b.mark()
+  await b.send(G, spectator, `/loup parier @${P[1]}`, [jid(P[1])])
+  assert.ok(dmText(spectator, /Pari enregistré/).length >= 1, 'confirmation en privé')
+  await b.send(G, spectator, `/loup parier @${P[2]}`, [jid(P[2])])
+  assert.equal(games.get(G).bets.length, 1, 'un seul pari par spectateur')
+  await toDay(P)
+  await playOut(P)
+  assert.ok(b.has(/Paris des spectateurs/))
+  b.mark()
+  await b.send(G, PL[0], '/loup voyants')
+  assert.ok(b.has(/Classement des voyants/))
+})
+
+test('surnoms et titres : le surnom vient des statistiques, les titres de seuils chiffrés', async () => {
+  const { getDb } = await import('../src/storage/db.js')
+  const { refreshStyles, styleInfoOf, titleStats } = await import('../src/games/loup/insights.js')
+  const { titleProgress } = await import('../src/games/loup/titles.js')
+  const chat = '-1005550000001@g.tg'
+  const put = getDb().prepare("INSERT INTO loup_results (game_id, group_jid, num, jid, name, role, won, survived, mayor, xp, nights, players, ts, death_kind, death_night, messages) VALUES (?, ?, '77', '77@u.tg', 'Awa', 'loup', 1, 1, 0, 50, 3, 8, ?, NULL, NULL, 12)")
+  assert.equal(styleInfoOf(chat, '77').style, null, 'pas de surnom sans partie')
+  for (let i = 0; i < 6; i++) put.run(`g${i}`, chat, 1000 + i)
+  const changes = refreshStyles(chat, ['77'])
+  assert.equal(changes.length, 1)
+  assert.ok(changes[0].first && changes[0].reason.length > 0)
+  assert.equal(styleInfoOf(chat, '77').id, changes[0].to, 'surnom mémorisé')
+  assert.equal(refreshStyles(chat, ['77']).length, 0, 'inchangé : rien à annoncer')
+  const t = titleProgress(titleStats(chat, '77'))
+  assert.ok(t.earned.some((x) => x.id === 'menteur'), '6 victoires en loup : Menteur né')
+  assert.ok(t.next, 'un prochain titre est proposé')
+  b.mark()
+  await b.send(chat, '77', '/loup stats')
+  assert.ok(b.has(/Surnom/) && b.has(/Titres/))
 })

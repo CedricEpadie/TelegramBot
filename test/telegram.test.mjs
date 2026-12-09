@@ -238,7 +238,7 @@ test('rôles : un joueur injoignable est signalé dans le groupe et garde le bou
   assert.ok(b.sock.sent.at(-1).content.buttons, 'bouton de secours')
   b.sock.failFor.clear()
   await b.send(jid(lost), lost, '/start')
-  const dms = b.sock.sent.filter((r) => r.jid === jid(lost) && /CIVIL|IMPOSTEUR/.test(r.content.text || ''))
+  const dms = b.sock.sent.filter((r) => r.jid === jid(lost) && /CIVIL|IMPOSTEUR/.test(r.content.text || r.content.caption || ''))
   assert.ok(dms.length >= 1, 'rôle livré après /start')
   await b.send(G, PL[0], '/stop')
 })
@@ -254,7 +254,7 @@ test('/role : sans partie, pour un non-joueur ; renvoi en privé pour un joueur'
   b.mark()
   await b.send(G, P[1], '/role')
   assert.ok(b.has(/renvoyé ton rôle en privé/))
-  assert.ok(b.sock.sent.slice(-3).some((r) => r.jid === jid(P[1]) && /CIVIL|IMPOSTEUR/.test(r.content.text || '')))
+  assert.ok(b.sock.sent.slice(-3).some((r) => r.jid === jid(P[1]) && /CIVIL|IMPOSTEUR/.test(r.content.text || r.content.caption || '')))
   await b.send(G, PL[0], '/stop')
 })
 

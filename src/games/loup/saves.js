@@ -18,9 +18,12 @@ const serialize = (g, resumeAt) => ({
   locked: !!g.locked,
   perms: g.perms || null,
   avoidWolves: [...(g.avoidWolves || [])],
+  bets: g.bets || [],
+  betsOpen: !!g.betsOpen,
+  voteLog: (g.voteLog || []).map((v) => ({ night: v.night, voter: v.voter.num, target: v.target.num })),
   players: g.players.map((p) => ({
     num: p.num, jid: p.jid, dm: p.dm, ids: [...p.ids], name: p.name, role: p.role, alive: p.alive,
-    warnedDead: !!p.warnedDead, wasMayor: !!p.wasMayor, death: p.death || null,
+    warnedDead: !!p.warnedDead, wasMayor: !!p.wasMayor, death: p.death || null, msgs: p.msgs || 0,
   })),
   deadGroup: g.deadGroup ? { jid: g.deadGroup.jid, added: [...g.deadGroup.added].map((p) => p.num) } : null,
   wolfGroup: g.wolfGroup ? { jid: g.wolfGroup.jid, present: g.wolfGroup.present, removed: [...g.wolfGroup.removed].map((p) => p.num), perms: g.wolfGroup.perms || null } : null,

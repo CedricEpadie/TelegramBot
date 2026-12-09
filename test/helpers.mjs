@@ -114,8 +114,8 @@ export const boot = async ({ env = {}, seed = 1 } = {}) => {
   const roles = new Map()
   const readRoles = async (chat, players) => {
     for (const p of players) {
-      const dm = [...sock.sent].reverse().find((r) => r.jid === jid(p) && /IMPOSTEUR|CIVIL/.test(r.content.text || ''))
-      roles.set(p, dm?.content.text || '')
+      const dm = [...sock.sent].reverse().find((r) => r.jid === jid(p) && /IMPOSTEUR|CIVIL/.test(r.content.text || r.content.caption || ''))
+      roles.set(p, dm?.content.text || dm?.content.caption || '')
     }
   }
 

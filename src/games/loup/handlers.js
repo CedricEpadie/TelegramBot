@@ -12,6 +12,8 @@ import { sidOf } from '../../game/sid.js'
 import { roleCardText } from './flow.js'
 
 
+const TALK_PHASES = new Set(['day', 'vote', 'mayor', 'tie', 'succession', 'hunter'])
+
 // ───────── Messages du groupe de jeu ─────────
 // Retourne vrai si le message a été pris en compte. `text` est vide pour une photo, un autocollant, un message vocal…
 export const onText = async (chat, me, text, mentioned, msg) => {
@@ -27,6 +29,7 @@ export const onText = async (chat, me, text, mentioned, msg) => {
   if (p && !p.alive && g.players.some((x) => x.role) && msg?.message_id && (await silenceDead(g, p, msg.message_id, text))) return true
 
   if (!text || !p?.alive) return false
+  if (TALK_PHASES.has(g.phase)) p.msgs = (p.msgs || 0) + 1 // pour les surnoms « Bavard » / « Silencieux »
   // Seule une @mention vote, et un seul @ par message (répondre à un message ne vote pas : on discute !)
   if (isVotePhase(g) && mentioned.length === 1) {
     await registerVote(g, p, mentioned[0])

@@ -1,13 +1,19 @@
 // Envoi des rôles en message privé. Telegram interdit à un bot d'écrire à quelqu'un qui ne lui a jamais écrit (erreur 403) :
 // ceux-là sont signalés dans le groupe et gardent le bouton « Voir mon rôle » en secours.
-import { say } from '../telegram/messenger.js'
 import { getMode } from './modes/index.js'
+import { sendCard } from '../render/svg.js'
+import { cardSvg } from '../render/card.js'
 import { getBotUsername } from '../telegram/messageHandler.js'
 
 export const roleDmText = (g, p) => getMode(g.mode).roleText(g, g.imposters.includes(p))
 
 // Envoie son rôle à un joueur ; true si le message est bien parti
-export const sendRoleDm = async (g, p) => !!(p.dm && (await say(p.dm, roleDmText(g, p))))
+// La carte de rôle est une image (le texte complet en légende) ; texte seul si l'image est impossible
+export const sendRoleDm = async (g, p) => {
+  if (!p.dm) return false
+  const isImp = g.imposters.includes(p)
+  return !!(await sendCard(p.dm, { svg: () => cardSvg(getMode(g.mode).card(g, isImp)), caption: roleDmText(g, p), fallback: roleDmText(g, p) }))
+}
 
 // Envoie tous les rôles ; retourne les joueurs injoignables
 export const sendRoles = async (g) => {

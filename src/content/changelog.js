@@ -2,6 +2,15 @@
 // À chaque version qui change le jeu : ajouter une entrée en tête (3 ou 4 lignes courtes, côté joueurs).
 export const CHANGELOG = [
   {
+    version: '4.1.0',
+    items: [
+      '🪪 Les cartes de rôle arrivent en image dans ta conversation privée avec le bot (L’Imposteur comme Loup-Garou) ; texte en secours si l’image est impossible.',
+      '🐺 Loup-Garou : surnoms de style (Le Bavard, Le Fin Limier…), titres à vie, bête noire et cible favorite dans /loup stats.',
+      '🔁 Loup-Garou : /loup revanche relance avec les mêmes joueurs et d’autres loups.',
+      '🔮 Loup-Garou : les spectateurs parient sur un loup avec /loup parier @joueur ; /loup voyants pour le classement.',
+    ],
+  },
+  {
     version: '4.0.0',
     items: [
       '🐺 Le Loup-Garou arrive ! /loup ouvre une partie : ton rôle et tes actions de nuit arrivent en privé, par boutons. Le jour, on vote en mentionnant (@) son suspect.',

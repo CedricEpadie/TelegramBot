@@ -139,6 +139,45 @@ const MIGRATIONS = [
     data     TEXT NOT NULL
   );
   `,
+  `
+  -- v4.1 : Loup-Garou (surnoms, titres, revanche, paris des spectateurs)
+  ALTER TABLE loup_results ADD COLUMN death_kind  TEXT;      -- 'vote' | 'night' | 'hunter' | 'witch'… (null : en vie)
+  ALTER TABLE loup_results ADD COLUMN death_night INTEGER;
+  ALTER TABLE loup_results ADD COLUMN messages    INTEGER;   -- messages écrits pendant les débats
+  CREATE TABLE loup_votes (        -- votes du village (dernier vote de chacun, par jour)
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id     TEXT NOT NULL,
+    group_jid   TEXT NOT NULL,
+    night       INTEGER NOT NULL,
+    voter       TEXT NOT NULL,
+    target      TEXT NOT NULL,
+    voter_role  TEXT,
+    target_role TEXT,
+    ts          INTEGER NOT NULL
+  );
+  CREATE INDEX idx_loup_votes_group ON loup_votes (group_jid, voter);
+  CREATE INDEX idx_loup_votes_target ON loup_votes (group_jid, target);
+  CREATE TABLE loup_bets (         -- paris des spectateurs : « ce joueur est un loup »
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id     TEXT NOT NULL,
+    group_jid   TEXT NOT NULL,
+    num         TEXT NOT NULL,
+    jid         TEXT NOT NULL,
+    name        TEXT,
+    target      TEXT NOT NULL,
+    target_role TEXT,
+    correct     INTEGER NOT NULL,
+    ts          INTEGER NOT NULL
+  );
+  CREATE INDEX idx_loup_bets_group ON loup_bets (group_jid, ts);
+  CREATE TABLE loup_roster (       -- dernière composition du groupe : sert à la revanche
+    group_jid TEXT PRIMARY KEY,
+    at        INTEGER NOT NULL,
+    starter   TEXT,
+    players   TEXT NOT NULL,
+    wolves    TEXT NOT NULL
+  );
+  `,
 ]
 
 let db = null

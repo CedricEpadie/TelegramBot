@@ -30,5 +30,5 @@ export const HELP = () =>
   `*${P}loup role* — renvoyer mon rôle en privé\n*${P}loup roles* — rôles et composition\n*${P}loup regles* — règles\n` +
   `*${P}loup etat* — état de la partie • *vivants* — joueurs en vie\n*${P}loup vote 3* — voter par numéro (sinon : mentionne @ le suspect) ; *vote moi* à l'élection du maire\n` +
   `*${P}loup passer* — passer le débat (lanceur)\n*${P}loup top* — classement (*top semaine*, *top loup*, *top villageois*)\n*${P}loup stats* — mes statistiques (ou *stats @x*)\n` +
-  `*${P}general* — classement général, tous jeux confondus\n\n` +
+  `*${P}loup revanche* — rejouer avec les mêmes joueurs (d'autres loups)\n*${P}loup parier @x* — spectateur : désigne un loup • *${P}loup voyants* — le classement des voyants\n*${P}general* — classement général, tous jeux confondus\n\n` +
   `🔗 *Groupes annexes (facultatif)* : crée à la main un groupe « Meute » et un groupe « Morts », ajoute-moi comme *administrateur* (inviter + bannir), puis tape dans chacun *${P}loup meute <id du groupe de jeu>* ou *${P}loup morts <id>* (l'id : *${P}id* dans le groupe de jeu).`

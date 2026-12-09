@@ -26,20 +26,22 @@ export const recordGame = (g, winner, now = Date.now()) => {
   const before = groupStats(g.key)
   const xpBefore = new Map([...profiles(g.key)].map(([n, x]) => [n, x.xp]))
   const put = d.prepare(
-    `INSERT OR IGNORE INTO loup_results (game_id, group_jid, num, jid, name, role, won, survived, mayor, xp, nights, players, ts)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO loup_results (game_id, group_jid, num, jid, name, role, won, survived, mayor, xp, nights, players, ts, death_kind, death_night, messages)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
+  const putVote = d.prepare('INSERT INTO loup_votes (game_id, group_jid, night, voter, target, voter_role, target_role, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
   const progress = []
   d.exec('BEGIN')
   try {
     for (const p of g.players) {
       const won = didWin(p.role, winner)
       const gain = xpForGame({ won, role: p.role, survived: p.alive, mayor: !!p.wasMayor })
-      put.run(String(g.gameId), g.key, p.num, p.jid, p.name || '', p.role, won ? 1 : 0, p.alive ? 1 : 0, p.wasMayor ? 1 : 0, gain, g.nightNo || 0, g.players.length, now)
+      put.run(String(g.gameId), g.key, p.num, p.jid, p.name || '', p.role, won ? 1 : 0, p.alive ? 1 : 0, p.wasMayor ? 1 : 0, gain, g.nightNo || 0, g.players.length, now, p.death?.kind ?? null, p.death?.no ?? null, p.msgs ?? 0)
       const base = before.get(p.num) || {}
       const x0 = xpBefore.get(p.num) || 0
       progress.push({ p, gain, levelBefore: levelOf({ ...base, xpOther: x0 }).level, level: levelOf({ ...base, xpOther: x0 + gain }).level })
     }
+    for (const v of g.voteLog || []) putVote.run(String(g.gameId), g.key, v.night, v.voter.num, v.target.num, v.voter.role ?? null, v.target.role ?? null, now)
     d.exec('COMMIT')
   } catch (e) {
     d.exec('ROLLBACK')

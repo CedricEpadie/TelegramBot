@@ -9,21 +9,24 @@ import { isAdmin } from '../../core/admin.js'
 import { otherActiveGame, markLastGame } from '../../hub/registry.js'
 import { weekWindow, groupStats } from '../../storage/scores.js'
 import { levelOf, stars } from '../../game/levels.js'
-import { MIN_PLAYERS, MAX_PLAYERS, LOBBY_SECONDS, SELF_DESTRUCT } from './config.js'
+import { MIN_PLAYERS, MAX_PLAYERS, LOBBY_SECONDS, REVANCHE_MAX_MINUTES, REVANCHE_LOBBY_SECONDS } from './config.js'
 import { games, putGame } from './state.js'
-import { findPlayer, jidsOf, listOf, living, toPlayer } from './players.js'
+import { findPlayer, hasId, jidsOf, listOf, living, plainName, toPlayer } from './players.js'
 import { ROLES, ROLE_ORDER } from './roles.js'
 import { tell } from './narrator.js'
 import { waitStep, finishStep } from './timers.js'
-import { beginGame, roleCardText } from './flow.js'
+import { beginGame, sendRoleCard } from './flow.js'
 import { abort } from './lifecycle.js'
 import { registerVote } from './day.js'
 import { isVotePhase } from './mayor.js'
 import { RULES, ROLES_TEXT, HELP } from './texts.js'
-import { sendPrivate, botRights, isChatAdmin } from './io.js'
+import { botRights, isChatAdmin, memberStatus } from './io.js'
 import { resendWolfLink, resendDeadLink } from './sideGroups.js'
 import { linkedGroup, setLink, clearLink, sideGroupOf } from './links.js'
 import { topOf, statsOf, profiles } from './stats.js'
+import { lastRosterOf, voyantsTop } from './social.js'
+import { styleInfoOf, titleStats, rivalsOf } from './insights.js'
+import { titleProgress } from './titles.js'
 
 const P = config.prefix
 const logError = (e) => console.error('[loup]', e)
@@ -34,34 +37,91 @@ const botLink = () => {
 }
 
 // ───────── Salle d'attente ─────────
+// Crée la salle et lance son compte à rebours (départ automatique). `avoidWolves` : loups de la partie précédente (revanche).
+const startLobby = async ({ chat, starter, players, seconds, marks, intro, mentions, avoidWolves = null }) => {
+  const created = { key: chat, gameId: `${chat}#${Date.now()}`, phase: 'lobby', starter, players, timer: null, ticks: [], deadline: 0, prompts: new Map(), nightNo: 0 }
+  if (avoidWolves) created.avoidWolves = avoidWolves
+  putGame(created)
+  markLastGame(chat, 'loup')
+  const rights = await botRights(chat)
+  const warn = rights && !rights.canRestrict ? `\n⚠️ Je ne suis pas *admin* (droit « Bannir/restreindre ») : je ne pourrai pas fermer le groupe la nuit ni supprimer les messages des morts. Faites-moi admin !` : ''
+  waitStep(created, seconds, {
+    marks,
+    tick: (m) => say(chat, `⏳ Départ dans *${m} s* — ${created.players.length}/${MAX_PLAYERS} joueurs (minimum ${MIN_PLAYERS}).\n👥 ${listOf(created.players)}\n➡️ Rejoindre : *${P}loup join*`, jidsOf(created.players)),
+  })
+    .then(() => (games.get(chat) === created && created.phase === 'lobby' ? beginGame(chat) : undefined))
+    .catch(logError)
+  return say(chat, intro(warn), mentions)
+}
+
+// Refuse l'ouverture si une partie existe déjà (de ce jeu ou d'un autre) ; retourne true si c'est refusé
+const refuseIfBusy = async (chat, g) => {
+  if (g) {
+    await say(chat, g.phase === 'lobby' ? `⏳ Une partie attend des joueurs (${g.players.length}/${MAX_PLAYERS}). Rejoins-la avec *${P}loup join* !` : '⚠️ Une partie est déjà en cours dans ce groupe.')
+    return true
+  }
+  const other = otherActiveGame(chat, 'loup')
+  if (other) {
+    await say(chat, `⚠️ ${other.emoji} ${other.name} est en cours dans ce groupe : termine-le (ou *${P}stop*) avant de lancer une autre partie.`)
+    return true
+  }
+  if (maintenanceActive()) {
+    await say(chat, MAINTENANCE_TEXT)
+    return true
+  }
+  return false
+}
+
 const open = {
   name: 'open',
   async run({ chat, me, game: g }) {
-    if (g) {
-      return say(chat, g.phase === 'lobby' ? `⏳ Une partie attend des joueurs (${g.players.length}/${MAX_PLAYERS}). Rejoins-la avec *${P}loup join* !` : '⚠️ Une partie est déjà en cours dans ce groupe.')
-    }
-    const other = otherActiveGame(chat, 'loup')
-    if (other) return say(chat, `⚠️ ${other.emoji} ${other.name} est en cours dans ce groupe : termine-le (ou *${P}stop*) avant de lancer une autre partie.`)
-    if (maintenanceActive()) return say(chat, MAINTENANCE_TEXT)
-    markLastGame(chat, 'loup')
+    if (await refuseIfBusy(chat, g)) return
     const starter = toPlayer(me)
-    const created = { key: chat, gameId: `${chat}#${Date.now()}`, phase: 'lobby', starter, players: [starter], timer: null, ticks: [], deadline: 0, prompts: new Map(), nightNo: 0 }
-    putGame(created)
-    const rights = await botRights(chat)
-    const warn = rights && !rights.canRestrict ? `\n⚠️ Je ne suis pas *admin* (droit « Bannir/restreindre ») : je ne pourrai pas fermer le groupe la nuit ni supprimer les messages des morts. Faites-moi admin !` : ''
-    waitStep(created, LOBBY_SECONDS, {
-      marks: [90, 60, 30, 10],
-      tick: (m) => say(chat, `⏳ Départ dans *${m} s* — ${created.players.length}/${MAX_PLAYERS} joueurs (minimum ${MIN_PLAYERS}).\n👥 ${listOf(created.players)}\n➡️ Rejoindre : *${P}loup join*`, jidsOf(created.players)),
-    })
-      .then(() => (games.get(chat) === created && created.phase === 'lobby' ? beginGame(chat) : undefined))
-      .catch(logError)
-    return say(
+    return startLobby({
       chat,
-      `${tell('lobbyIntro')}\n\n🎭 Rôles : ${ROLE_ORDER.map((r) => ROLES[r].emoji).join(' ')} (*${P}loup roles*)\n👥 Joueurs (1/${MAX_PLAYERS}, minimum ${MIN_PLAYERS}) : ${tag(me.jid)}\n` +
+      starter,
+      players: [starter],
+      seconds: LOBBY_SECONDS,
+      marks: [90, 60, 30, 10],
+      mentions: [me.jid],
+      intro: (warn) =>
+        `${tell('lobbyIntro')}\n\n🎭 Rôles : ${ROLE_ORDER.map((r) => ROLES[r].emoji).join(' ')} (*${P}loup roles*)\n👥 Joueurs (1/${MAX_PLAYERS}, minimum ${MIN_PLAYERS}) : ${tag(me.jid)}\n` +
         `➡️ Rejoindre : *${P}loup join*\n▶️ Lancer : *${P}loup go* (lanceur), sinon départ automatique dans *${LOBBY_SECONDS} s*\n` +
         `📩 Pense à ouvrir ma conversation (${botLink()}) et à appuyer sur *Démarrer* : tes actions de nuit arrivent en privé.\n📖 Règles : *${P}loup regles*${warn}`,
-      [me.jid]
-    )
+    })
+  },
+}
+
+// « /loup revanche » : relance avec les mêmes joueurs (ceux encore dans le groupe), rôles redistribués, d'autres loups
+const STILL_THERE = new Set(['creator', 'administrator', 'member', 'restricted'])
+const revanche = {
+  name: 'revanche',
+  aliases: ['rejouer'],
+  async run({ chat, me, game: g }) {
+    if (await refuseIfBusy(chat, g)) return
+    const last = lastRosterOf(chat)
+    if (!last || Date.now() - last.at > REVANCHE_MAX_MINUTES * 60_000) return say(chat, `🔁 Pas de partie récente à rejouer (moins de ${REVANCHE_MAX_MINUTES} min). Lance-en une avec *${P}loup* !`)
+    if (!last.players.some((p) => hasId(p, me.ids))) return say(chat, `🔁 Seuls les joueurs de la dernière partie peuvent demander la revanche. Lance plutôt une nouvelle partie avec *${P}loup*.`)
+    const starter = toPlayer(me)
+    const others = []
+    for (const p of last.players) {
+      if (hasId(p, me.ids) || others.length >= MAX_PLAYERS - 1) continue
+      const status = await memberStatus(chat, p.jid) // null : on ne sait pas (pas de droits) → on garde le joueur
+      if (status === null || STILL_THERE.has(status)) others.push(toPlayer(p))
+    }
+    const players = [starter, ...others]
+    return startLobby({
+      chat,
+      starter,
+      players,
+      seconds: REVANCHE_LOBBY_SECONDS,
+      marks: [30, 10],
+      avoidWolves: last.wolves,
+      mentions: jidsOf(players),
+      intro: (warn) =>
+        `🔁 *REVANCHE !* ${players.length} joueur${players.length > 1 ? 's' : ''} de la dernière partie ${players.length > 1 ? 'sont déjà inscrits' : 'est déjà inscrit'} :\n👥 ${listOf(players)}\n\n` +
+        `🎲 Les rôles sont redistribués : d’autres loups cette fois !\n▶️ Départ dans *${REVANCHE_LOBBY_SECONDS} s*, ou *${P}loup go* (lanceur)\n🚪 Absent ? *${P}loup quitter* • ➕ Un nouveau ? *${P}loup join*${warn}`,
+    })
   },
 }
 
@@ -170,7 +230,7 @@ const role = {
     if (!g) return say(chat, 'Je ne te trouve dans aucune partie en cours (ou les rôles ne sont pas encore distribués).')
     if (onCooldown(`role:${num(me.jid)}`, 10)) return say(chat, '⏳ Patiente quelques secondes avant de redemander ton rôle.')
     const p = findPlayer(g, me.ids)
-    const ok = await sendPrivate(p, roleCardText(g, p), { destruct: SELF_DESTRUCT })
+    const ok = await sendRoleCard(g, p)
     await resendWolfLink(g, p).catch(() => {})
     await resendDeadLink(g, p).catch(() => {})
     if (!isGroup) return
@@ -219,6 +279,23 @@ const top = {
   },
 }
 
+// Surnom, titres, bête noire et victime (calculés à partir du journal des parties et des votes). Les noms sont écrits sans mention.
+const identityLines = (chat, n) => {
+  const si = styleInfoOf(chat, n)
+  const titles = titleProgress(titleStats(chat, n))
+  const rivals = rivalsOf(chat, n)
+  const who = (r) => r.name || `Joueur ${String(r.num).slice(-4)}`
+  const lines = [
+    si.style ? `🏷️ Surnom : ${si.style.emoji} *${si.style.label}* — ${si.reason}` : `🏷️ Surnom : encore ${Math.max(1, si.need - si.games)} partie(s) pour le découvrir (${si.games}/${si.need})`,
+    titles.earned.length ? `🎖️ Titres : ${titles.earned.map((t) => t.label).join(', ')}` : '',
+    titles.next ? `🎯 Prochain titre : ${titles.next.label} (${titles.next.have}/${titles.next.need} ${titles.next.what})` : '',
+    rivals.nemesis ? `😈 Bête noire : ${who(rivals.nemesis)} — ${rivals.nemesis.n} votes contre toi${rivals.nemesis.wrong ? `, dont ${rivals.nemesis.wrong} à tort` : ''}` : '',
+    rivals.target ? `🎯 Ta cible favorite : ${who(rivals.target)} — ${rivals.target.n} votes` : '',
+    rivals.unmasked ? `🕵️ Loup le plus démasqué : ${who(rivals.unmasked)} — ${rivals.unmasked.n} fois` : '',
+  ].filter(Boolean)
+  return `\n\n${lines.join('\n')}`
+}
+
 const stats = {
   name: 'stats',
   aliases: ['stat', 'profil'],
@@ -235,9 +312,45 @@ const stats = {
       chat,
       `📈 *Loup-Garou — ${tag(who)}*\n\n⭐ Niveau *${lv.level}* ${lv.name} ${stars(base.prestige)} — ${lv.xp} XP (tous jeux confondus, ${s.xp} XP au Loup-Garou)\n` +
         `🎮 Parties : *${s.played}* • 🏆 Victoires : *${s.wins}* (${rate} %)\n🐺 Victoires en loup : ${s.winsWolf} • 🏡 en village : ${s.winsVillage}\n` +
-        `🔥 Série : ${s.streak} (record ${s.bestStreak})\n🫀 Survivant : ${s.survived} fois • 👑 Maire : ${s.mayor} fois\n🎭 Rôles joués : ${roles}`,
+        `🔥 Série : ${s.streak} (record ${s.bestStreak})\n🫀 Survivant : ${s.survived} fois • 👑 Maire : ${s.mayor} fois\n🎭 Rôles joués : ${roles}` + identityLines(chat, n),
       [who]
     )
+  },
+}
+
+// ───────── Paris des spectateurs ─────────
+// « /loup parier @joueur » : un spectateur désigne un loup ; un seul pari, modifiable jusqu'à la fin du premier vote
+const parier = {
+  name: 'parier',
+  aliases: ['pari', 'bet'],
+  async run({ chat, game: g, me, mentioned }) {
+    if (!g || g.phase === 'lobby') return say(chat, '🔮 Aucune partie en cours : les paris s’ouvrent quand les rôles sont distribués.')
+    if (findPlayer(g, me.ids)) return say(chat, `🔮 ${tag(me.jid)}, tu joues : les paris sont réservés aux spectateurs !`, [me.jid])
+    if (!g.bets) return say(chat, '🔮 Les paris ne sont pas encore ouverts : patience, les rôles sont en cours de distribution.')
+    if (!g.betsOpen) return say(chat, '🔮 Les paris sont clos : ils ferment à la fin du premier vote du village.')
+    const t = mentioned[0]
+    const target = t && findPlayer(g, new Set([num(t)]))
+    if (!target) return say(chat, `🔮 Mentionne un joueur de la partie : *${P}loup parier @joueur*`)
+    if (!target.alive) return say(chat, '🔮 Ce joueur est déjà éliminé : choisis un joueur encore en vie.')
+    const key = num(me.jid)
+    const changed = g.bets.some((b) => b.num === key)
+    g.bets = g.bets.filter((b) => b.num !== key)
+    g.bets.push({ num: key, jid: me.jid, name: me.name || '', target: target.num })
+    const ok = me.dm && (await say(me.dm, `🔮 Pari ${changed ? 'modifié' : 'enregistré'} : tu penses que *${plainName(target)}* est un loup. Tu peux changer d’avis jusqu’à la fin du premier vote.`))
+    if (!ok) await say(chat, `🔮 Pari de ${tag(me.jid)} ${changed ? 'modifié' : 'enregistré'} (je n’ai pas pu te l’écrire en privé).`, [me.jid])
+  },
+}
+
+// « /loup voyants » : bons paris, depuis le début (« voyants semaine » : la semaine en cours)
+const voyants = {
+  name: 'voyants',
+  aliases: ['voyant'],
+  async run({ chat, rest }) {
+    const week = rest.map(norm).some((w) => /^sem/.test(w))
+    const rows = voyantsTop(chat, week ? weekWindow().since : 0)
+    if (!rows.length) return say(chat, `🔮 Aucun pari ${week ? 'cette semaine' : 'pour l’instant'}. Spectateurs, pendant une partie : *${P}loup parier @joueur* pour désigner un loup !`)
+    const lines = rows.map((e, i) => `${MEDALS[i] || '▫️'} ${named(e)} — ${e.wins} bon${e.wins > 1 ? 's' : ''} pari${e.wins > 1 ? 's' : ''} / ${e.played} (${Math.round((100 * e.wins) / e.played)} %)`)
+    return say(chat, `🔮 *Classement des voyants* (${week ? 'de la semaine' : 'depuis le début'}) — bons paris\n\n${lines.join('\n')}`)
   },
 }
 
@@ -276,9 +389,9 @@ const linkCommand = (kind, label, emoji) => ({
 const pack = linkCommand('pack', 'Meute', '🐺')
 const dead = linkCommand('dead', 'Morts', '👻')
 
-const COMMANDS = [open, join, leave, go, stop, vote, voteSelf, skip, role, state, alivePlayers, top, stats, roles, rules, help, pack, dead]
+const COMMANDS = [open, revanche, parier, voyants, join, leave, go, stop, vote, voteSelf, skip, role, state, alivePlayers, top, stats, roles, rules, help, pack, dead]
 export const openCommand = open
 export const bySubcommand = new Map(COMMANDS.flatMap((c) => [c.name, ...(c.aliases || [])].map((w) => [w, c])))
-export const SHORTCUTS = ['join', 'go', 'stop', 'vote', 'moi', 'passer', 'role', 'etat', 'vivants', 'top', 'stats', 'quitter']
+export const SHORTCUTS = ['join', 'go', 'stop', 'vote', 'moi', 'passer', 'role', 'etat', 'vivants', 'top', 'stats', 'quitter', 'revanche', 'parier', 'voyants']
 export const byShortcut = new Map(SHORTCUTS.map((w) => [w, bySubcommand.get(w)]))
 export const MENU = { loup: 'Ouvrir une partie de Loup-Garou', passer: 'Passer le débat (lanceur)', vivants: 'Joueurs en vie' }

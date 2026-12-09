@@ -10,6 +10,9 @@ import { endWolfGroup, endDeadGroup } from './sideGroups.js'
 import { recordGame } from './stats.js'
 import { clearSave } from './saves.js'
 import { tell } from './narrator.js'
+import { refreshStyles } from './insights.js'
+import { STYLE_BY_ID } from './style.js'
+import { closingExtras } from './social.js'
 
 export const winnerOf = (g) => {
   const alivePl = living(g)
@@ -50,6 +53,24 @@ export const finish = async (g, winner) => {
   if (ups.length) {
     await say(g.key, ups.map((x) => `⬆️ ${tag(x.p.jid)} passe *niveau ${x.level}* (+${x.gain} XP)`).join('\n'), ups.map((x) => x.p.jid))
   }
+
+  // Surnoms : nouveaux surnoms et changements de style, avec la raison chiffrée (au plus 4 lignes). Protégé : jamais bloquant.
+  try {
+    const changes = refreshStyles(g.key, progress.map((x) => x.p.num))
+    if (changes.length) {
+      const shown = changes.slice(0, 4)
+      const jidOf = (n) => g.players.find((p) => p.num === n)?.jid
+      const lines = shown.map((c) => {
+        const to = STYLE_BY_ID[c.to]
+        return c.first ? `🏷️ ${tag(jidOf(c.num))} reçoit le surnom ${to.emoji} *${to.label}* — ${c.reason}. ${to.joke}` : `🔄 ${tag(jidOf(c.num))} : « ${STYLE_BY_ID[c.from]?.label || 'son ancien style'} » devient ${to.emoji} *${to.label}* — ${c.reason}. ${to.joke}`
+      })
+      if (changes.length > shown.length) lines.push(`…et ${changes.length - shown.length} autre(s) surnom(s) : *${P}loup stats* pour découvrir le tien.`)
+      await say(g.key, lines.join('\n'), shown.map((c) => jidOf(c.num)).filter(Boolean))
+    }
+  } catch (e) {
+    console.warn('[loup] surnoms non mis à jour :', e.message)
+  }
+  await closingExtras(g) // résultat des paris, composition gardée pour /loup revanche
   await Promise.all([endWolfGroup(g), endDeadGroup(g)])
 }
 
